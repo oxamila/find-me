@@ -52,3 +52,4 @@ lib/db.ts           connection, PRAGMAs, schema and seed on first run
 lib/actions/        server actions for authentication, items, claims and admin
 app/                pages (App Router)
 components/         shared UI components
+.npmrc              install settings (better-sqlite3 ships prebuilt binaries)

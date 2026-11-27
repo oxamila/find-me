@@ -16,7 +16,12 @@ Then open http://localhost:3000.
 
 The SQLite file `db/campus.db` is created automatically on the first run. The schema in
 `db/schema.sql` is applied and the board is seeded with seven categories, six locations
-and one admin account. Delete `db/campus.db` any time to start from a clean database.
+and one admin account. To start over, stop the server, delete `db/campus.db` and run the
+app again.
+
+The project ships an `.npmrc` with `ignore-scripts=true`. `better-sqlite3` already contains
+prebuilt binaries for every platform, so no compiler is needed and `npm install` stays fast
+and works on a plain machine without Visual Studio.
 
 For a production build:
 
