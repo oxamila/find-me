@@ -1,0 +1,300 @@
+import { db } from "./db";
+import type { ClaimStatus, ItemStatus, ReportType, Role } from "./types";
+
+export type Category = { id: number; name: string };
+export type Place = { id: number; name: string };
+
+export type ItemSummary = {
+  id: number;
+  title: string;
+  color: string;
+  reportType: ReportType;
+  status: ItemStatus;
+  dateReported: string;
+  categoryName: string;
+  locationName: string;
+  reporterId: number;
+  reporterName: string;
+};
+
+export type ItemDetail = ItemSummary & {
+  description: string;
+  categoryId: number;
+  locationId: number;
+};
+
+export type StatusLogEntry = {
+  logId: number;
+  oldStatus: ItemStatus | null;
+  newStatus: ItemStatus;
+  changedAt: string;
+};
+
+export type ClaimRow = {
+  claimId: number;
+  itemId: number;
+  claimantId: number;
+  claimantName: string;
+  proofAnswer: string;
+  claimStatus: ClaimStatus;
+  claimDate: string;
+};
+
+export type UserRow = {
+  userId: number;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  role: Role;
+  itemCount: number;
+  claimCount: number;
+};
+
+export type ItemFilters = {
+  q?: string;
+  categoryId?: number | null;
+  locationId?: number | null;
+  reportType?: ReportType | null;
+  status?: ItemStatus | null;
+  reporterId?: number | null;
+  limit?: number;
+};
+
+const ITEM_SELECT = `
+  SELECT i.item_id, i.title, i.color, i.report_type, i.status, i.date_reported,
+         i.category_id, i.location_id, i.reported_by, i.description,
+         c.category_name, l.location_name, u.full_name AS reporter_name
+  FROM items i
+  JOIN categories c ON c.category_id = i.category_id
+  JOIN locations l ON l.location_id = i.location_id
+  JOIN users u ON u.user_id = i.reported_by`;
+
+function toSummary(row: Record<string, unknown>): ItemSummary {
+  return {
+    id: row.item_id as number,
+    title: row.title as string,
+    color: row.color as string,
+    reportType: row.report_type as ReportType,
+    status: row.status as ItemStatus,
+    dateReported: row.date_reported as string,
+    categoryName: row.category_name as string,
+    locationName: row.location_name as string,
+    reporterId: row.reported_by as number,
+    reporterName: row.reporter_name as string,
+  };
+}
+
+function toDetail(row: Record<string, unknown>): ItemDetail {
+  return {
+    ...toSummary(row),
+    description: row.description as string,
+    categoryId: row.category_id as number,
+    locationId: row.location_id as number,
+  };
+}
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+export function listItems(filters: ItemFilters = {}): ItemSummary[] {
+  const where: string[] = [];
+  const params: (string | number)[] = [];
+
+  if (filters.q) {
+    const pattern = `%${escapeLike(filters.q.toLowerCase())}%`;
+    where.push(
+      "(lower(i.title) LIKE ? ESCAPE '\\' OR lower(i.description) LIKE ? ESCAPE '\\' OR lower(i.color) LIKE ? ESCAPE '\\')",
+    );
+    params.push(pattern, pattern, pattern);
+  }
+  if (filters.categoryId) {
+    where.push("i.category_id = ?");
+    params.push(filters.categoryId);
+  }
+  if (filters.locationId) {
+    where.push("i.location_id = ?");
+    params.push(filters.locationId);
+  }
+  if (filters.reportType) {
+    where.push("i.report_type = ?");
+    params.push(filters.reportType);
+  }
+  if (filters.status) {
+    where.push("i.status = ?");
+    params.push(filters.status);
+  }
+  if (filters.reporterId) {
+    where.push("i.reported_by = ?");
+    params.push(filters.reporterId);
+  }
+
+  const sql = `${ITEM_SELECT}
+    ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""}
+    ORDER BY i.date_reported DESC, i.item_id DESC
+    LIMIT ?`;
+  params.push(filters.limit ?? 200);
+
+  const rows = db.prepare(sql).all(...params) as Record<string, unknown>[];
+  return rows.map(toSummary);
+}
+
+export function getItem(itemId: number): ItemDetail | null {
+  const row = db.prepare(`${ITEM_SELECT} WHERE i.item_id = ?`).get(itemId) as
+    | Record<string, unknown>
+    | undefined;
+  return row ? toDetail(row) : null;
+}
+
+export function listCategories(): Category[] {
+  const rows = db
+    .prepare("SELECT category_id, category_name FROM categories ORDER BY category_name")
+    .all() as { category_id: number; category_name: string }[];
+
+  return rows.map((row) => ({ id: row.category_id, name: row.category_name }));
+}
+
+export function listLocations(): Place[] {
+  const rows = db
+    .prepare("SELECT location_id, location_name FROM locations ORDER BY location_name")
+    .all() as { location_id: number; location_name: string }[];
+
+  return rows.map((row) => ({ id: row.location_id, name: row.location_name }));
+}
+
+export function getStatusLog(itemId: number): StatusLogEntry[] {
+  const rows = db
+    .prepare(
+      "SELECT log_id, old_status, new_status, changed_at FROM status_log WHERE item_id = ? ORDER BY log_id DESC",
+    )
+    .all(itemId) as Record<string, unknown>[];
+
+  return rows.map((row) => ({
+    logId: row.log_id as number,
+    oldStatus: row.old_status as ItemStatus | null,
+    newStatus: row.new_status as ItemStatus,
+    changedAt: row.changed_at as string,
+  }));
+}
+
+export function getClaimsForItem(itemId: number): ClaimRow[] {
+  const rows = db
+    .prepare(
+      `SELECT c.claim_id, c.item_id, c.claimant_id, c.proof_answer, c.claim_status,
+              c.claim_date, u.full_name AS claimant_name
+       FROM claims c
+       JOIN users u ON u.user_id = c.claimant_id
+       WHERE c.item_id = ?
+       ORDER BY c.claim_id DESC`,
+    )
+    .all(itemId) as Record<string, unknown>[];
+
+  return rows.map((row) => ({
+    claimId: row.claim_id as number,
+    itemId: row.item_id as number,
+    claimantId: row.claimant_id as number,
+    claimantName: row.claimant_name as string,
+    proofAnswer: row.proof_answer as string,
+    claimStatus: row.claim_status as ClaimStatus,
+    claimDate: row.claim_date as string,
+  }));
+}
+
+// Opposite report type, same category, and the same colour or the same place.
+export function findMatches(item: ItemDetail, limit = 4): ItemSummary[] {
+  const opposite: ReportType = item.reportType === "lost" ? "found" : "lost";
+  const rows = db
+    .prepare(`${ITEM_SELECT}
+      WHERE i.report_type = ?
+        AND i.item_id <> ?
+        AND i.category_id = ?
+        AND (lower(i.color) = lower(?) OR i.location_id = ?)
+      ORDER BY (i.status = 'open') DESC, i.date_reported DESC
+      LIMIT ?`)
+    .all(opposite, item.id, item.categoryId, item.color, item.locationId, limit) as Record<
+    string,
+    unknown
+  >[];
+
+  return rows.map(toSummary);
+}
+
+export function getCounts(): { total: number; lost: number; found: number; open: number } {
+  const row = db
+    .prepare(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN report_type = 'lost' THEN 1 ELSE 0 END) AS lost,
+              SUM(CASE WHEN report_type = 'found' THEN 1 ELSE 0 END) AS found,
+              SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open
+       FROM items`,
+    )
+    .get() as Record<string, number>;
+
+  return {
+    total: row.total ?? 0,
+    lost: row.lost ?? 0,
+    found: row.found ?? 0,
+    open: row.open ?? 0,
+  };
+}
+
+export function listMyClaims(userId: number) {
+  const rows = db
+    .prepare(
+      `SELECT c.claim_id, c.proof_answer, c.claim_status, c.claim_date,
+              i.item_id, i.title, i.report_type, i.status AS item_status
+       FROM claims c
+       JOIN items i ON i.item_id = c.item_id
+       WHERE c.claimant_id = ?
+       ORDER BY c.claim_id DESC`,
+    )
+    .all(userId) as Record<string, unknown>[];
+
+  return rows.map((row) => ({
+    claimId: row.claim_id as number,
+    itemId: row.item_id as number,
+    title: row.title as string,
+    reportType: row.report_type as ReportType,
+    itemStatus: row.item_status as ItemStatus,
+    proofAnswer: row.proof_answer as string,
+    claimStatus: row.claim_status as ClaimStatus,
+    claimDate: row.claim_date as string,
+  }));
+}
+
+export function listUsers(): UserRow[] {
+  const rows = db
+    .prepare(
+      `SELECT u.user_id, u.full_name, u.email, u.phone, u.role,
+              (SELECT COUNT(*) FROM items i WHERE i.reported_by = u.user_id) AS item_count,
+              (SELECT COUNT(*) FROM claims c WHERE c.claimant_id = u.user_id) AS claim_count
+       FROM users u
+       ORDER BY u.user_id`,
+    )
+    .all() as Record<string, unknown>[];
+
+  return rows.map((row) => ({
+    userId: row.user_id as number,
+    fullName: row.full_name as string,
+    email: row.email as string,
+    phone: (row.phone as string | null) ?? null,
+    role: row.role as Role,
+    itemCount: row.item_count as number,
+    claimCount: row.claim_count as number,
+  }));
+}
+
+export function countUsage(table: "categories" | "locations", id: number): number {
+  const column = table === "categories" ? "category_id" : "location_id";
+  const row = db
+    .prepare(`SELECT COUNT(*) AS count FROM items WHERE ${column} = ?`)
+    .get(id) as { count: number };
+  return row.count;
+}
+
+export function countOtherAdmins(userId: number): number {
+  const row = db
+    .prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'admin' AND user_id <> ?")
+    .get(userId) as { count: number };
+  return row.count;
+}
