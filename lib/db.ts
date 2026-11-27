@@ -74,7 +74,9 @@ function createConnection() {
   fs.mkdirSync(dataDir, { recursive: true });
 
   const connection = new Database(dbFile);
-  connection.pragma("journal_mode = WAL");
+  // Plain rollback journal: WAL would create campus.db-shm/-wal side files that
+  // the dev server file watcher trips over while they are locked.
+  connection.pragma("journal_mode = DELETE");
   connection.pragma("foreign_keys = ON");
   runSchema(connection);
   seed(connection);
