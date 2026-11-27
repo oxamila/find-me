@@ -1,0 +1,54 @@
+find-me — Lost & Found Campus Board
+ICT 2308 Database Systems, Rajarata University of Sri Lanka
+
+SOFTWARE USED
+-------------
+Node.js 20 or newer (tested on Node 25)
+npm (tested on npm 11)
+
+HOW TO RUN
+----------
+1. npm install
+2. npm run dev
+3. Open http://localhost:3000
+
+The database file db/campus.db is created and seeded on the first run.
+Default admin login: admin@campus.lk / Admin@123
+
+Production build (optional):
+   npm run build
+   npm start
+
+Lint:
+   npm run lint
+
+DEPENDENCIES (runtime)
+----------------------
+next            16.4.6    React framework, App Router
+react           19.3.1    UI library
+react-dom       19.3.1    React renderer
+better-sqlite3  13.2.0    SQLite driver (synchronous, no ORM)
+bcryptjs        3.0.3     Password hashing
+jose            6.2.18    Signing and verifying the session cookie (JWT, HS256)
+zod             4.6.7     Schema validation for every form
+
+DEPENDENCIES (development)
+--------------------------
+typescript              6.0.3
+eslint                  10.15.0
+eslint-config-next      16.4.6
+tailwindcss             4.3.5
+@tailwindcss/turbopack  4.3.5
+@types/node             26.6.11
+@types/react            19.3.3
+@types/react-dom        19.3.0
+@types/better-sqlite3   9.6.0
+
+FILES OF INTEREST
+-----------------
+db/schema.sql       table definitions (CREATE TABLE IF NOT EXISTS)
+db/campus.db        SQLite database, created locally, not committed
+lib/db.ts           connection, PRAGMAs, schema and seed on first run
+lib/actions/        server actions for authentication, items, claims and admin
+app/                pages (App Router)
+components/         shared UI components
