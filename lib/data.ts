@@ -17,7 +17,8 @@ export type ItemSummary = {
   locationName: string;
   reporterId: number;
   reporterName: string;
-  photo: StoredPhoto | null;
+  photos: StoredPhoto[];
+  claimCount: number;
 };
 
 export type ItemDetail = ItemSummary & {
@@ -84,7 +85,8 @@ function toSummary(row: Record<string, unknown>): ItemSummary {
     locationName: row.location_name as string,
     reporterId: row.reported_by as number,
     reporterName: row.reporter_name as string,
-    photo: null,
+    photos: [],
+    claimCount: 0,
   };
 }
 
@@ -101,7 +103,7 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
-// Cards only need the first photo, so one query covers a whole listing.
+// One query per listing gives every photo of every card.
 function attachPhotos(items: ItemSummary[]): void {
   if (items.length === 0) return;
   const ids = items.map((item) => item.id);
@@ -114,18 +116,37 @@ function attachPhotos(items: ItemSummary[]): void {
     )
     .all(...ids) as Record<string, unknown>[];
 
-  const first = new Map<number, StoredPhoto>();
+  const byItem = new Map<number, StoredPhoto[]>();
   for (const row of rows) {
     const itemId = row.item_id as number;
-    if (!first.has(itemId)) {
-      first.set(itemId, {
-        imageId: row.image_id as number,
-        fileName: row.file_name as string,
-      });
-    }
+    const photos = byItem.get(itemId) ?? [];
+    photos.push({ imageId: row.image_id as number, fileName: row.file_name as string });
+    byItem.set(itemId, photos);
   }
 
-  for (const item of items) item.photo = first.get(item.id) ?? null;
+  for (const item of items) item.photos = byItem.get(item.id) ?? [];
+}
+
+// How many people have already claimed each item, without a query per card.
+function attachClaimCounts(items: ItemSummary[]): void {
+  if (items.length === 0) return;
+  const ids = items.map((item) => item.id);
+  const rows = db
+    .prepare(
+      `SELECT item_id, COUNT(*) AS count
+       FROM claims
+       WHERE item_id IN (${ids.map(() => "?").join(", ")})
+       GROUP BY item_id`,
+    )
+    .all(...ids) as { item_id: number; count: number }[];
+
+  const counts = new Map(rows.map((row) => [row.item_id, row.count]));
+  for (const item of items) item.claimCount = counts.get(item.id) ?? 0;
+}
+
+function attachExtra(items: ItemSummary[]): void {
+  attachPhotos(items);
+  attachClaimCounts(items);
 }
 
 export function listItems(filters: ItemFilters = {}): ItemSummary[] {
@@ -168,7 +189,7 @@ export function listItems(filters: ItemFilters = {}): ItemSummary[] {
 
   const rows = db.prepare(sql).all(...params) as Record<string, unknown>[];
   const items = rows.map(toSummary);
-  attachPhotos(items);
+  attachExtra(items);
   return items;
 }
 
@@ -176,7 +197,11 @@ export function getItem(itemId: number): ItemDetail | null {
   const row = db.prepare(`${ITEM_SELECT} WHERE i.item_id = ?`).get(itemId) as
     | Record<string, unknown>
     | undefined;
-  return row ? toDetail(row) : null;
+  if (!row) return null;
+
+  const item = toDetail(row);
+  attachExtra([item]);
+  return item;
 }
 
 export function listCategories(): Category[] {
@@ -250,7 +275,7 @@ export function findMatches(item: ItemDetail, limit = 4): ItemSummary[] {
   >[];
 
   const matches = rows.map(toSummary);
-  attachPhotos(matches);
+  attachExtra(matches);
   return matches;
 }
 

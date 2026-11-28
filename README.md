@@ -101,6 +101,8 @@ points at a missing value.
   and status
 - Photos: attach up to four photos to a report, shown as a thumbnail on the board and as a
   gallery on the item page; photos can be added or removed while editing
+- Post view: clicking any card on the board opens a post-style popup with the reporter, every
+  photo, the full description and the claim activity, plus a button through to the full report
 - Edit and delete your own reports (admins can edit and delete anything)
 - Claims: a claimant answers a verification question, the owner or an admin approves or
   rejects it, approving moves the item to `claimed` and rejects the other pending claims
