@@ -54,9 +54,9 @@ export default function LoginForm() {
         Sign in
       </SubmitButton>
 
-      <p className="text-sm text-neutral-500">
+      <p className="text-sm text-zinc-500">
         No account yet?{" "}
-        <Link href="/register" className="font-medium text-blue-600 hover:text-blue-700">
+        <Link href="/register" className="font-medium text-zinc-900 underline-offset-4 hover:underline">
           Create one
         </Link>
       </p>

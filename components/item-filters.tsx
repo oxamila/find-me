@@ -29,7 +29,7 @@ export default function ItemFilters({
     <form
       method="get"
       action="/items"
-      className="flex flex-wrap items-end gap-3 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm"
+      className="flex flex-wrap items-end gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm"
     >
       <div className="min-w-10 grow">
         <label htmlFor="q" className={label}>

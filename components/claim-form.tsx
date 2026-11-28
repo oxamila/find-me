@@ -12,7 +12,7 @@ export default function ClaimForm({ itemId }: { itemId: number }) {
 
   return (
     <form action={formAction} className={`${card} space-y-3`}>
-      <h2 className="text-base font-semibold text-neutral-900">Submit a claim</h2>
+      <h2 className="text-base font-semibold text-zinc-900">Submit a claim</h2>
 
       {state.errors?._ && (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -39,7 +39,7 @@ export default function ClaimForm({ itemId }: { itemId: number }) {
         <FieldError message={state.errors?.proofAnswer} />
       </div>
 
-      <p className="text-xs text-neutral-500">
+      <p className="text-xs text-zinc-500">
         The owner or an admin reviews your answer. Approving it marks the item as claimed.
       </p>
 

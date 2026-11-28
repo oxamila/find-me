@@ -13,7 +13,7 @@ export default async function RegisterPage() {
     <div className="mx-auto max-w-md space-y-4">
       <div className="space-y-1">
         <h1 className={pageTitle}>Create account</h1>
-        <p className="text-sm text-neutral-500">
+        <p className="text-sm text-zinc-500">
           One account is enough to report an item and to claim items you find.
         </p>
       </div>

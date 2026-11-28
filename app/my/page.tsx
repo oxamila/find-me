@@ -36,7 +36,7 @@ export default async function MyPage({
       <Notice notice={str(params.notice)} error={str(params.error)} />
 
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold text-neutral-900">Items I reported</h2>
+        <h2 className="text-lg font-semibold text-zinc-900">Items I reported</h2>
         {myItems.length === 0 ? (
           <EmptyState
             title="You have not reported anything yet"
@@ -52,7 +52,7 @@ export default async function MyPage({
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold text-neutral-900">Claims I made</h2>
+        <h2 className="text-lg font-semibold text-zinc-900">Claims I made</h2>
         {myClaims.length === 0 ? (
           <EmptyState
             title="No claims yet"
@@ -64,14 +64,14 @@ export default async function MyPage({
               <li key={claim.claimId} className={`${card} flex flex-wrap items-center gap-3`}>
                 <Link
                   href={`/items/${claim.itemId}`}
-                  className="font-medium text-neutral-900 hover:text-blue-700"
+                  className="font-medium text-zinc-900 hover:text-zinc-600"
                 >
                   {claim.title}
                 </Link>
                 <TypeBadge type={claim.reportType} />
                 <StatusBadge status={claim.itemStatus} />
                 <ClaimBadge status={claim.claimStatus} />
-                <span className="ml-auto text-xs text-neutral-400">{claim.claimDate} UTC</span>
+                <span className="ml-auto text-xs text-zinc-400">{claim.claimDate} UTC</span>
               </li>
             ))}
           </ul>

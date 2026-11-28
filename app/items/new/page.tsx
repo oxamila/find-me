@@ -14,7 +14,7 @@ export default async function NewItemPage() {
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="space-y-1">
         <h1 className={pageTitle}>Report an item</h1>
-        <p className="text-sm text-neutral-500">
+        <p className="text-sm text-zinc-500">
           Fill in as much detail as you can, it helps people recognise the item.
         </p>
       </div>

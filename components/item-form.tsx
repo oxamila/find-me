@@ -58,23 +58,23 @@ export default function ItemForm({
       <div className="flex flex-wrap gap-6">
         <fieldset className="flex items-center gap-4">
           <legend className={label}>Report type</legend>
-          <label className="mt-2 flex items-center gap-2 text-sm text-neutral-700">
+          <label className="mt-2 flex items-center gap-2 text-sm text-zinc-700">
             <input
               type="radio"
               name="reportType"
               value="lost"
               defaultChecked={value("reportType") === "lost"}
-              className="h-4 w-4 border-neutral-300 text-blue-600 focus:ring-blue-600"
+              className="h-4 w-4 border-zinc-300 accent-zinc-900"
             />
             Lost
           </label>
-          <label className="mt-2 flex items-center gap-2 text-sm text-neutral-700">
+          <label className="mt-2 flex items-center gap-2 text-sm text-zinc-700">
             <input
               type="radio"
               name="reportType"
               value="found"
               defaultChecked={value("reportType") === "found"}
-              className="h-4 w-4 border-neutral-300 text-blue-600 focus:ring-blue-600"
+              className="h-4 w-4 border-zinc-300 accent-zinc-900"
             />
             Found
           </label>
@@ -209,14 +209,14 @@ export default function ItemForm({
                   alt={initial?.title ?? "Item photo"}
                   width={160}
                   height={96}
-                  className="h-24 w-full rounded-lg border border-neutral-200 object-cover"
+                  className="h-24 w-full rounded-lg border border-zinc-200 object-cover"
                 />
-                <label className="flex items-center gap-2 text-xs text-neutral-600">
+                <label className="flex items-center gap-2 text-xs text-zinc-600">
                   <input
                     type="checkbox"
                     name="removePhoto"
                     value={photo.imageId}
-                    className="h-4 w-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-600"
+                    className="h-4 w-4 rounded border-zinc-300 accent-zinc-900"
                   />
                   Remove
                 </label>
@@ -231,9 +231,9 @@ export default function ItemForm({
           type="file"
           multiple
           accept={PHOTO_ACCEPT}
-          className="mt-2 block w-full text-sm text-neutral-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-neutral-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-neutral-700 hover:file:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-blue-100"
+          className="mt-2 block w-full text-sm text-zinc-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-zinc-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-zinc-700 hover:file:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
         />
-        <p className="mt-1 text-xs text-neutral-500">{PHOTO_HINT}</p>
+        <p className="mt-1 text-xs text-zinc-500">{PHOTO_HINT}</p>
         <FieldError message={state.errors?.photos} />
       </div>
 

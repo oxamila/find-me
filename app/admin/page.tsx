@@ -53,7 +53,7 @@ export default async function AdminPage({
       <Notice notice={str(params.notice)} error={str(params.error)} />
 
       <section className={card}>
-        <h2 className="text-base font-semibold text-neutral-900">Categories</h2>
+        <h2 className="text-base font-semibold text-zinc-900">Categories</h2>
         <div className="mt-3">
           <NameForm
             action={createCategory}
@@ -62,11 +62,11 @@ export default async function AdminPage({
             placeholder="e.g. Umbrella"
           />
         </div>
-        <ul className="mt-4 divide-y divide-neutral-100">
+        <ul className="mt-4 divide-y divide-zinc-100">
           {categories.map((category) => (
             <li key={category.id} className="flex items-center gap-3 py-2">
-              <span className="text-sm text-neutral-900">{category.name}</span>
-              <span className="text-xs text-neutral-400">
+              <span className="text-sm text-zinc-900">{category.name}</span>
+              <span className="text-xs text-zinc-400">
                 {countUsage("categories", category.id)} item(s)
               </span>
               <span className="ml-auto">
@@ -86,7 +86,7 @@ export default async function AdminPage({
       </section>
 
       <section className={card}>
-        <h2 className="text-base font-semibold text-neutral-900">Locations</h2>
+        <h2 className="text-base font-semibold text-zinc-900">Locations</h2>
         <div className="mt-3">
           <NameForm
             action={createLocation}
@@ -95,11 +95,11 @@ export default async function AdminPage({
             placeholder="e.g. Science Block"
           />
         </div>
-        <ul className="mt-4 divide-y divide-neutral-100">
+        <ul className="mt-4 divide-y divide-zinc-100">
           {locations.map((location) => (
             <li key={location.id} className="flex items-center gap-3 py-2">
-              <span className="text-sm text-neutral-900">{location.name}</span>
-              <span className="text-xs text-neutral-400">
+              <span className="text-sm text-zinc-900">{location.name}</span>
+              <span className="text-xs text-zinc-400">
                 {countUsage("locations", location.id)} item(s)
               </span>
               <span className="ml-auto">
@@ -119,11 +119,11 @@ export default async function AdminPage({
       </section>
 
       <section className={card}>
-        <h2 className="text-base font-semibold text-neutral-900">Users</h2>
+        <h2 className="text-base font-semibold text-zinc-900">Users</h2>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[36rem] text-left text-sm">
             <thead>
-              <tr className="border-b border-neutral-200 text-xs text-neutral-500">
+              <tr className="border-b border-zinc-200 text-xs text-zinc-500">
                 <th className="py-2 pr-3 font-medium">Name</th>
                 <th className="py-2 pr-3 font-medium">Email</th>
                 <th className="py-2 pr-3 font-medium">Items</th>
@@ -134,16 +134,16 @@ export default async function AdminPage({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-100">
+            <tbody className="divide-y divide-zinc-100">
               {users.map((user) => (
                 <tr key={user.userId}>
-                  <td className="py-2 pr-3 text-neutral-900">{user.fullName}</td>
-                  <td className="py-2 pr-3 text-neutral-600">{user.email}</td>
-                  <td className="py-2 pr-3 text-neutral-600">{user.itemCount}</td>
-                  <td className="py-2 pr-3 text-neutral-600">{user.claimCount}</td>
+                  <td className="py-2 pr-3 text-zinc-900">{user.fullName}</td>
+                  <td className="py-2 pr-3 text-zinc-600">{user.email}</td>
+                  <td className="py-2 pr-3 text-zinc-600">{user.itemCount}</td>
+                  <td className="py-2 pr-3 text-zinc-600">{user.claimCount}</td>
                   <td className="py-2 pr-3">
                     {user.userId === admin.userId ? (
-                      <span className="text-sm text-neutral-600">{user.role}</span>
+                      <span className="text-sm text-zinc-600">{user.role}</span>
                     ) : (
                       <form action={setUserRole} className="flex items-center gap-2">
                         <input type="hidden" name="userId" value={user.userId} />
@@ -184,7 +184,7 @@ export default async function AdminPage({
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-neutral-500">
+        <p className="mt-3 text-xs text-zinc-500">
           Accounts that still have reported items or claims cannot be deleted. The last admin
           account cannot be removed or demoted.
         </p>

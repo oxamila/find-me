@@ -95,33 +95,33 @@ export default async function ItemPage({
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-6">
           <section className={card}>
-            <h2 className="text-base font-semibold text-neutral-900">Details</h2>
+            <h2 className="text-base font-semibold text-zinc-900">Details</h2>
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
               <div>
-                <dt className="text-neutral-500">Category</dt>
-                <dd className="font-medium text-neutral-900">{item.categoryName}</dd>
+                <dt className="text-zinc-500">Category</dt>
+                <dd className="font-medium text-zinc-900">{item.categoryName}</dd>
               </div>
               <div>
-                <dt className="text-neutral-500">Location</dt>
-                <dd className="font-medium text-neutral-900">{item.locationName}</dd>
+                <dt className="text-zinc-500">Location</dt>
+                <dd className="font-medium text-zinc-900">{item.locationName}</dd>
               </div>
               <div>
-                <dt className="text-neutral-500">Colour</dt>
-                <dd className="font-medium text-neutral-900">{item.color}</dd>
+                <dt className="text-zinc-500">Colour</dt>
+                <dd className="font-medium text-zinc-900">{item.color}</dd>
               </div>
               <div>
-                <dt className="text-neutral-500">Date reported</dt>
-                <dd className="font-medium text-neutral-900">{item.dateReported}</dd>
+                <dt className="text-zinc-500">Date reported</dt>
+                <dd className="font-medium text-zinc-900">{item.dateReported}</dd>
               </div>
             </dl>
-            <p className="mt-4 whitespace-pre-line text-sm leading-6 text-neutral-700">
+            <p className="mt-4 whitespace-pre-line text-sm leading-6 text-zinc-700">
               {item.description}
             </p>
           </section>
 
           {photos.length > 0 && (
             <section className={card}>
-              <h2 className="text-base font-semibold text-neutral-900">
+              <h2 className="text-base font-semibold text-zinc-900">
                 Photos ({photos.length})
               </h2>
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -138,7 +138,7 @@ export default async function ItemPage({
                       alt={item.title}
                       width={600}
                       height={400}
-                      className="h-40 w-full rounded-lg border border-neutral-200 object-cover"
+                      className="h-40 w-full rounded-lg border border-zinc-200 object-cover"
                     />
                   </a>
                 ))}
@@ -147,7 +147,7 @@ export default async function ItemPage({
           )}
 
           <section className={card}>
-            <h2 className="text-base font-semibold text-neutral-900">Status</h2>
+            <h2 className="text-base font-semibold text-zinc-900">Status</h2>
             {canManage ? (
               <>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -170,34 +170,34 @@ export default async function ItemPage({
                     </form>
                   )}
                 </div>
-                <p className="mt-3 text-xs text-neutral-500">
+                <p className="mt-3 text-xs text-zinc-500">
                   Every change is written to the status history below.
                 </p>
               </>
             ) : (
-              <p className="mt-2 text-sm text-neutral-500">
+              <p className="mt-2 text-sm text-zinc-500">
                 Only the person who reported this item, or an admin, can change its status.
               </p>
             )}
           </section>
 
           <section className={card}>
-            <h2 className="text-base font-semibold text-neutral-900">Status history</h2>
+            <h2 className="text-base font-semibold text-zinc-900">Status history</h2>
             {history.length === 0 ? (
-              <p className="mt-2 text-sm text-neutral-500">No changes recorded yet.</p>
+              <p className="mt-2 text-sm text-zinc-500">No changes recorded yet.</p>
             ) : (
               <ol className="mt-3 space-y-3">
                 {history.map((entry) => (
                   <li key={entry.logId} className="flex items-center gap-3 text-sm">
-                    <span className="text-neutral-400">•</span>
+                    <span className="text-zinc-400">•</span>
                     {entry.oldStatus ? (
-                      <span className="text-neutral-500">
+                      <span className="text-zinc-500">
                         {entry.oldStatus} → {entry.newStatus}
                       </span>
                     ) : (
-                      <span className="text-neutral-500">created as {entry.newStatus}</span>
+                      <span className="text-zinc-500">created as {entry.newStatus}</span>
                     )}
-                    <time className="ml-auto text-xs text-neutral-400">
+                    <time className="ml-auto text-xs text-zinc-400">
                       {entry.changedAt} UTC
                     </time>
                   </li>
@@ -210,22 +210,22 @@ export default async function ItemPage({
         <div className="space-y-6">
           {canManage && claims.length > 0 && (
             <section className={card}>
-              <h2 className="text-base font-semibold text-neutral-900">
+              <h2 className="text-base font-semibold text-zinc-900">
                 Claims ({claims.length})
               </h2>
               <ul className="mt-3 space-y-4">
                 {claims.map((claim) => (
-                  <li key={claim.claimId} className="rounded-lg border border-neutral-200 p-3">
+                  <li key={claim.claimId} className="rounded-lg border border-zinc-200 p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-medium text-neutral-900">
+                      <p className="text-sm font-medium text-zinc-900">
                         {claim.claimantName}
                       </p>
                       <ClaimBadge status={claim.claimStatus} />
                     </div>
-                    <p className="mt-2 whitespace-pre-line text-sm text-neutral-700">
+                    <p className="mt-2 whitespace-pre-line text-sm text-zinc-700">
                       {claim.proofAnswer}
                     </p>
-                    <p className="mt-2 text-xs text-neutral-400">{claim.claimDate} UTC</p>
+                    <p className="mt-2 text-xs text-zinc-400">{claim.claimDate} UTC</p>
 
                     {claim.claimStatus === "pending" && (
                       <div className="mt-3 flex gap-2">
@@ -253,16 +253,16 @@ export default async function ItemPage({
 
           {!canManage && myClaim && (
             <section className={card}>
-              <h2 className="text-base font-semibold text-neutral-900">Your claim</h2>
+              <h2 className="text-base font-semibold text-zinc-900">Your claim</h2>
               <div className="mt-2 flex items-center gap-2">
                 <ClaimBadge status={myClaim.claimStatus} />
-                <span className="text-xs text-neutral-400">{myClaim.claimDate} UTC</span>
+                <span className="text-xs text-zinc-400">{myClaim.claimDate} UTC</span>
               </div>
-              <p className="mt-2 whitespace-pre-line text-sm text-neutral-700">
+              <p className="mt-2 whitespace-pre-line text-sm text-zinc-700">
                 {myClaim.proofAnswer}
               </p>
               {myPendingClaim && (
-                <p className="mt-2 text-xs text-neutral-500">
+                <p className="mt-2 text-xs text-zinc-500">
                   Waiting for the owner or an admin to decide.
                 </p>
               )}
@@ -275,7 +275,7 @@ export default async function ItemPage({
 
           {!user && item.status === "open" && (
             <section className={card}>
-              <p className="text-sm text-neutral-600">
+              <p className="text-sm text-zinc-600">
                 Found this item? Sign in to send a claim to the owner.
               </p>
               <Link href="/login" className={`${btnSecondary} mt-3`}>
@@ -289,7 +289,7 @@ export default async function ItemPage({
       {matches.length > 0 && (
         <section className="space-y-4">
           <div>
-            <h2 className="text-lg font-semibold text-neutral-900">Possible matches</h2>
+            <h2 className="text-lg font-semibold text-zinc-900">Possible matches</h2>
             <p className={muted}>
               {item.reportType === "lost"
                 ? "Found reports in the same category with a matching colour or place."

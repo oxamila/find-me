@@ -23,8 +23,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <Nav />
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">{children}</main>
-        <footer className="border-t border-neutral-200 bg-white">
-          <div className="mx-auto w-full max-w-5xl px-4 py-4 text-xs text-neutral-500 sm:px-6">
+        <footer className="border-t border-zinc-200/80 py-6">
+          <div className="mx-auto w-full max-w-5xl px-4 text-xs text-zinc-500 sm:px-6">
             find-me campus lost and found board · ICT 2308 Database Systems
           </div>
         </footer>

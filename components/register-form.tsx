@@ -47,7 +47,7 @@ export default function RegisterForm() {
 
       <div>
         <label htmlFor="phone" className={label}>
-          Phone <span className="font-normal text-neutral-400">(optional)</span>
+          Phone <span className="font-normal text-zinc-400">(optional)</span>
         </label>
         <input
           id="phone"
@@ -110,9 +110,9 @@ export default function RegisterForm() {
         Create account
       </SubmitButton>
 
-      <p className="text-sm text-neutral-500">
+      <p className="text-sm text-zinc-500">
         Already registered?{" "}
-        <Link href="/login" className="font-medium text-blue-600 hover:text-blue-700">
+        <Link href="/login" className="font-medium text-zinc-900 underline-offset-4 hover:underline">
           Sign in
         </Link>
       </p>

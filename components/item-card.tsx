@@ -4,7 +4,8 @@ import { useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { StatusBadge, TypeBadge } from "@/components/badges";
-import { btnPrimary, muted } from "@/components/ui";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { muted } from "@/components/ui";
 import type { ItemSummary } from "@/lib/data";
 import { photoUrl } from "@/lib/photos";
 
@@ -27,39 +28,43 @@ export default function ItemCard({ item }: { item: ItemSummary }) {
 
   return (
     <>
-      <article className="group overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm transition-colors hover:border-neutral-300">
+      <article className="group overflow-hidden rounded-xl border border-zinc-200/80 bg-white transition-all hover:border-zinc-300 hover:shadow-sm">
         <button
           type="button"
           onClick={open}
-          className="block w-full cursor-pointer p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-600"
+          className="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-zinc-900"
         >
           {cover && (
-            <Image
-              src={photoUrl(item.id, cover.fileName)}
-              alt={item.title}
-              width={600}
-              height={216}
-              className="mb-3 h-36 w-full rounded-lg border border-neutral-100 object-cover"
-            />
+            <div className="aspect-[16/10] overflow-hidden bg-zinc-100">
+              <Image
+                src={photoUrl(item.id, cover.fileName)}
+                alt={item.title}
+                width={640}
+                height={400}
+                className="h-full w-full object-cover"
+              />
+            </div>
           )}
 
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="font-medium text-neutral-900 group-hover:text-blue-700">
-              {item.title}
-            </h3>
-            <div className="flex shrink-0 gap-2">
-              <TypeBadge type={item.reportType} />
-              <StatusBadge status={item.status} />
+          <div className="space-y-2.5 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="font-medium capitalize text-zinc-900 transition-colors group-hover:text-zinc-600">
+                {item.title}
+              </h3>
+              <div className="flex shrink-0 gap-1.5">
+                <TypeBadge type={item.reportType} />
+                <StatusBadge status={item.status} />
+              </div>
             </div>
+
+            <p className="text-xs text-zinc-500">
+              {item.categoryName} · {item.locationName} · {item.color}
+            </p>
+
+            <p className="border-t border-zinc-100 pt-2.5 text-xs text-zinc-400">
+              {item.dateReported} · reported by {item.reporterName}
+            </p>
           </div>
-
-          <p className="mt-1 text-sm text-neutral-500">
-            {item.categoryName} · {item.locationName} · {item.color}
-          </p>
-
-          <p className="mt-2 text-xs text-neutral-400">
-            {item.dateReported} · reported by {item.reporterName}
-          </p>
         </button>
       </article>
 
@@ -67,38 +72,38 @@ export default function ItemCard({ item }: { item: ItemSummary }) {
         ref={dialog}
         onClick={closeOnBackdrop}
         aria-label={`${item.title} details`}
-        className="m-auto w-[min(92vw,40rem)] overflow-visible rounded-xl border border-neutral-200 bg-white p-0 shadow-xl backdrop:bg-black/50"
+        className="m-auto w-[min(92vw,40rem)] overflow-visible rounded-xl border border-zinc-200/80 bg-white p-0 shadow-xl backdrop:bg-zinc-950/50"
       >
         <div className="max-h-[88vh] space-y-4 overflow-y-auto p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <span
                 aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-base font-semibold uppercase text-blue-700"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-base font-semibold uppercase text-white"
               >
                 {item.reporterName.trim().charAt(0)}
               </span>
               <div>
-                <p className="text-sm font-medium text-neutral-900">
-                  {item.reporterName}
-                </p>
-                <p className="text-xs text-neutral-400">
-                  reported on {item.dateReported}
-                </p>
+                <p className="text-sm font-medium text-zinc-900">{item.reporterName}</p>
+                <p className="text-xs text-zinc-400">reported on {item.dateReported}</p>
               </div>
             </div>
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               type="button"
               onClick={close}
               aria-label="Close details"
-              className="rounded-lg px-2 text-xl leading-none text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-blue-600"
+              className="h-8 w-8 px-0 text-base"
             >
               ×
-            </button>
+            </Button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold text-neutral-900">{item.title}</h2>
+            <h2 className="text-lg font-semibold capitalize tracking-tight text-zinc-950">
+              {item.title}
+            </h2>
             <TypeBadge type={item.reportType} />
             <StatusBadge status={item.status} />
           </div>
@@ -123,7 +128,7 @@ export default function ItemCard({ item }: { item: ItemSummary }) {
                     alt={item.title}
                     width={600}
                     height={400}
-                    className={`w-full rounded-lg border border-neutral-200 object-cover ${
+                    className={`w-full rounded-lg border border-zinc-200/80 object-cover ${
                       item.photos.length === 1 ? "h-64" : "h-32 sm:h-36"
                     }`}
                   />
@@ -136,30 +141,26 @@ export default function ItemCard({ item }: { item: ItemSummary }) {
             {item.categoryName} · {item.locationName} · {item.color}
           </p>
 
-          <p className="whitespace-pre-line text-sm leading-6 text-neutral-700">
+          <p className="whitespace-pre-line text-sm leading-6 text-zinc-700">
             {item.description}
           </p>
 
-          <p className="text-xs text-neutral-400">{claims}</p>
+          <p className="text-xs text-zinc-400">{claims}</p>
 
           <div className="space-y-2 pt-1">
             <div className="flex flex-wrap gap-2">
               <Link
                 href={`/items/${item.id}`}
-                className={btnPrimary}
+                className={buttonVariants()}
                 onClick={close}
               >
                 Open full report
               </Link>
-              <button
-                type="button"
-                onClick={close}
-                className="inline-flex items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-blue-600"
-              >
+              <Button variant="outline" type="button" onClick={close}>
                 Close
-              </button>
+              </Button>
             </div>
-            <p className="text-xs text-neutral-400">
+            <p className="text-xs text-zinc-400">
               Open the full report to send a claim or read the status history.
             </p>
           </div>
