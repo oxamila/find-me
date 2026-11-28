@@ -24,6 +24,8 @@ export type ItemSummary = {
 export type ItemDetail = ItemSummary & {
   categoryId: number;
   locationId: number;
+  verificationQuestion: string | null;
+  expectedAnswer: string | null;
 };
 
 export type StatusLogEntry = {
@@ -41,6 +43,27 @@ export type ClaimRow = {
   proofAnswer: string;
   claimStatus: ClaimStatus;
   claimDate: string;
+};
+
+export type MessageRow = {
+  messageId: number;
+  claimId: number;
+  senderId: number;
+  senderName: string;
+  body: string;
+  sentAt: string;
+};
+
+export type FlagRow = {
+  flagId: number;
+  itemId: number;
+  itemTitle: string;
+  claimId: number | null;
+  claimantName: string | null;
+  reporterName: string;
+  reason: string;
+  status: "open" | "reviewed";
+  createdAt: string;
 };
 
 export type UserRow = {
@@ -66,6 +89,7 @@ export type ItemFilters = {
 const ITEM_SELECT = `
   SELECT i.item_id, i.title, i.color, i.report_type, i.status, i.date_reported,
          i.category_id, i.location_id, i.reported_by, i.description,
+         i.verification_question, i.expected_answer,
          c.category_name, l.location_name, u.full_name AS reporter_name
   FROM items i
   JOIN categories c ON c.category_id = i.category_id
@@ -96,6 +120,8 @@ function toDetail(row: Record<string, unknown>): ItemDetail {
     description: row.description as string,
     categoryId: row.category_id as number,
     locationId: row.location_id as number,
+    verificationQuestion: (row.verification_question as string | null) ?? null,
+    expectedAnswer: (row.expected_answer as string | null) ?? null,
   };
 }
 
@@ -255,6 +281,91 @@ export function getClaimsForItem(itemId: number): ClaimRow[] {
     proofAnswer: row.proof_answer as string,
     claimStatus: row.claim_status as ClaimStatus,
     claimDate: row.claim_date as string,
+  }));
+}
+
+// One query per claim-list gives the whole conversation for every claim shown.
+export function attachMessages(claims: ClaimRow[]): Map<number, MessageRow[]> {
+  const threads = new Map<number, MessageRow[]>();
+  if (claims.length === 0) return threads;
+
+  const ids = claims.map((claim) => claim.claimId);
+  const rows = db
+    .prepare(
+      `SELECT m.message_id, m.claim_id, m.sender_id, m.body, m.sent_at,
+              u.full_name AS sender_name
+       FROM messages m
+       JOIN users u ON u.user_id = m.sender_id
+       WHERE m.claim_id IN (${ids.map(() => "?").join(", ")})
+       ORDER BY m.message_id`,
+    )
+    .all(...ids) as Record<string, unknown>[];
+
+  for (const row of rows) {
+    const claimId = row.claim_id as number;
+    const thread = threads.get(claimId) ?? [];
+    thread.push({
+      messageId: row.message_id as number,
+      claimId,
+      senderId: row.sender_id as number,
+      senderName: row.sender_name as string,
+      body: row.body as string,
+      sentAt: row.sent_at as string,
+    });
+    threads.set(claimId, thread);
+  }
+  return threads;
+}
+
+export function getMessagesForClaim(claimId: number): MessageRow[] {
+  const rows = db
+    .prepare(
+      `SELECT m.message_id, m.claim_id, m.sender_id, m.body, m.sent_at,
+              u.full_name AS sender_name
+       FROM messages m
+       JOIN users u ON u.user_id = m.sender_id
+       WHERE m.claim_id = ?
+       ORDER BY m.message_id`,
+    )
+    .all(claimId) as Record<string, unknown>[];
+
+  return rows.map((row) => ({
+    messageId: row.message_id as number,
+    claimId: row.claim_id as number,
+    senderId: row.sender_id as number,
+    senderName: row.sender_name as string,
+    body: row.body as string,
+    sentAt: row.sent_at as string,
+  }));
+}
+
+export function listFlags(status?: "open" | "reviewed"): FlagRow[] {
+  const rows = db
+    .prepare(
+      `SELECT f.flag_id, f.item_id, f.claim_id, f.reason, f.status, f.created_at,
+              i.title AS item_title,
+              u.full_name AS reporter_name,
+              c.claimant_id, cu.full_name AS claimant_name
+       FROM flags f
+       JOIN items i ON i.item_id = f.item_id
+       JOIN users u ON u.user_id = f.reporter_id
+       LEFT JOIN claims c ON c.claim_id = f.claim_id
+       LEFT JOIN users cu ON cu.user_id = c.claimant_id
+       ${status ? "WHERE f.status = ?" : ""}
+       ORDER BY (f.status = 'open') DESC, f.flag_id DESC`,
+    )
+    .all(...(status ? [status] : [])) as Record<string, unknown>[];
+
+  return rows.map((row) => ({
+    flagId: row.flag_id as number,
+    itemId: row.item_id as number,
+    itemTitle: row.item_title as string,
+    claimId: (row.claim_id as number | null) ?? null,
+    claimantName: (row.claimant_name as string | null) ?? null,
+    reporterName: row.reporter_name as string,
+    reason: row.reason as string,
+    status: row.status as "open" | "reviewed",
+    createdAt: row.created_at as string,
   }));
 }
 

@@ -16,6 +16,8 @@ export type ItemValues = {
   dateReported: string;
   categoryId: string;
   locationId: string;
+  verificationQuestion: string;
+  expectedAnswer: string;
 };
 
 const emptyValues: ItemValues = {
@@ -26,6 +28,8 @@ const emptyValues: ItemValues = {
   dateReported: "",
   categoryId: "",
   locationId: "",
+  verificationQuestion: "",
+  expectedAnswer: "",
 };
 
 export default function ItemForm({
@@ -193,6 +197,46 @@ export default function ItemForm({
           </select>
           <FieldError message={state.errors?.locationId} />
         </div>
+      </div>
+
+      <div>
+        <label htmlFor="verificationQuestion" className={label}>
+          Verification question <span className="font-normal text-zinc-400">(optional)</span>
+        </label>
+        <input
+          id="verificationQuestion"
+          name="verificationQuestion"
+          type="text"
+          maxLength={200}
+          placeholder="e.g. What is written on the white sticker inside the lid?"
+          defaultValue={value("verificationQuestion")}
+          className={input}
+        />
+        <p className="mt-1 text-xs text-zinc-500">
+          Ask something only the real owner can answer, that is not written in the
+          listing. Claimants will be asked this question.
+        </p>
+        <FieldError message={state.errors?.verificationQuestion} />
+      </div>
+
+      <div>
+        <label htmlFor="expectedAnswer" className={label}>
+          Expected answer <span className="font-normal text-zinc-400">(optional)</span>
+        </label>
+        <input
+          id="expectedAnswer"
+          name="expectedAnswer"
+          type="text"
+          maxLength={300}
+          placeholder="The correct answer you expect"
+          defaultValue={value("expectedAnswer")}
+          className={input}
+        />
+        <p className="mt-1 text-xs text-zinc-500">
+          Only you and the admins ever see this answer, so nobody can copy it from
+          the public listing. Add both fields or leave both empty.
+        </p>
+        <FieldError message={state.errors?.expectedAnswer} />
       </div>
 
       <div>

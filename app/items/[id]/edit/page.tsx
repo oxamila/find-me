@@ -37,6 +37,8 @@ export default async function EditItemPage({
     dateReported: item.dateReported,
     categoryId: String(item.categoryId),
     locationId: String(item.locationId),
+    verificationQuestion: item.verificationQuestion ?? "",
+    expectedAnswer: item.expectedAnswer ?? "",
   };
 
   return (

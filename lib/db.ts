@@ -37,6 +37,22 @@ function runSchema(connection: Database.Database) {
   connection.exec(sql);
 }
 
+// CREATE TABLE IF NOT EXISTS cannot add columns to a table that already exists,
+// so databases created before a column existed get it patched in here.
+function migrate(connection: Database.Database) {
+  const columns = connection.prepare("PRAGMA table_info(items)").all() as {
+    name: string;
+  }[];
+  const names = new Set(columns.map((column) => column.name));
+
+  if (!names.has("verification_question")) {
+    connection.exec("ALTER TABLE items ADD COLUMN verification_question TEXT");
+  }
+  if (!names.has("expected_answer")) {
+    connection.exec("ALTER TABLE items ADD COLUMN expected_answer TEXT");
+  }
+}
+
 function seed(connection: Database.Database) {
   const insertCategory = connection.prepare(
     "INSERT OR IGNORE INTO categories (category_name) VALUES (?)",
@@ -79,6 +95,7 @@ function createConnection() {
   connection.pragma("journal_mode = DELETE");
   connection.pragma("foreign_keys = ON");
   runSchema(connection);
+  migrate(connection);
   seed(connection);
 
   return connection;

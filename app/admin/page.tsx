@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   createCategory,
   createLocation,
@@ -6,6 +7,7 @@ import {
   deleteUser,
   setUserRole,
 } from "@/lib/actions/admin";
+import { resolveFlag } from "@/lib/actions/flags";
 import ConfirmSubmit from "@/components/confirm-submit";
 import NameForm from "@/components/name-form";
 import Notice from "@/components/notice";
@@ -19,7 +21,13 @@ import {
   pageTitle,
 } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
-import { countUsage, listCategories, listLocations, listUsers } from "@/lib/data";
+import {
+  countUsage,
+  listCategories,
+  listFlags,
+  listLocations,
+  listUsers,
+} from "@/lib/data";
 
 export const metadata = { title: "Admin" };
 
@@ -42,15 +50,61 @@ export default async function AdminPage({
   const categories = listCategories();
   const locations = listLocations();
   const users = listUsers();
+  const flags = listFlags();
+  const openFlags = flags.filter((flag) => flag.status === "open");
+  const reviewedCount = flags.length - openFlags.length;
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className={pageTitle}>Admin</h1>
-        <p className={muted}>Manage categories, locations and user accounts.</p>
+        <p className={muted}>Review reports, and manage categories, locations and user accounts.</p>
       </div>
 
       <Notice notice={str(params.notice)} error={str(params.error)} />
+
+      <section className={card}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-zinc-900">
+            Reports ({openFlags.length})
+          </h2>
+          {reviewedCount > 0 && (
+            <span className="text-xs text-zinc-400">{reviewedCount} already reviewed</span>
+          )}
+        </div>
+        {openFlags.length === 0 ? (
+          <p className="mt-2 text-sm text-zinc-500">No open reports.</p>
+        ) : (
+          <ul className="mt-3 space-y-3">
+            {openFlags.map((flag) => (
+              <li key={flag.flagId} className="rounded-lg border border-zinc-200 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-zinc-900">
+                    <Link href={`/items/${flag.itemId}`} className="hover:underline">
+                      {flag.itemTitle}
+                    </Link>
+                  </p>
+                  <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs text-zinc-600">
+                    {flag.claimId ? `Claim by ${flag.claimantName}` : "Whole listing"}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Reported by {flag.reporterName} · {flag.createdAt} UTC
+                </p>
+                <p className="mt-2 whitespace-pre-line text-sm text-zinc-700">
+                  {flag.reason}
+                </p>
+                <form action={resolveFlag} className="mt-3">
+                  <input type="hidden" name="flagId" value={flag.flagId} />
+                  <SubmitButton className={btnSecondary} pendingText="Saving...">
+                    Mark as reviewed
+                  </SubmitButton>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className={card}>
         <h2 className="text-base font-semibold text-zinc-900">Categories</h2>

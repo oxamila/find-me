@@ -7,7 +7,13 @@ import FieldError from "@/components/field-error";
 import SubmitButton from "@/components/submit-button";
 import { btnPrimary, card, input, label } from "@/components/ui";
 
-export default function ClaimForm({ itemId }: { itemId: number }) {
+export default function ClaimForm({
+  itemId,
+  question,
+}: {
+  itemId: number;
+  question?: string | null;
+}) {
   const [state, formAction] = useActionState(createClaim, initialState);
 
   return (
@@ -22,6 +28,15 @@ export default function ClaimForm({ itemId }: { itemId: number }) {
 
       <input type="hidden" name="itemId" value={itemId} />
 
+      {question && (
+        <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3">
+          <p className="text-xs font-medium text-zinc-500">
+            Question from the owner — answer this exactly
+          </p>
+          <p className="mt-1 text-sm font-medium text-zinc-900">{question}</p>
+        </div>
+      )}
+
       <div>
         <label htmlFor="proofAnswer" className={label}>
           Verification answer
@@ -33,7 +48,11 @@ export default function ClaimForm({ itemId }: { itemId: number }) {
           required
           maxLength={300}
           defaultValue={state.values?.proofAnswer ?? ""}
-          placeholder="Describe a detail only the real owner would know"
+          placeholder={
+            question
+              ? "Your answer to the owner's question"
+              : "Describe a detail only the real owner would know"
+          }
           className={input}
         />
         <FieldError message={state.errors?.proofAnswer} />

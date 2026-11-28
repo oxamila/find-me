@@ -2,17 +2,27 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ShieldAlert } from "lucide-react";
 import { decideClaim } from "@/lib/actions/claims";
+import { createFlag } from "@/lib/actions/flags";
 import { changeItemStatus, deleteItem } from "@/lib/actions/items";
 import { ClaimBadge, StatusBadge, TypeBadge } from "@/components/badges";
 import ClaimForm from "@/components/claim-form";
 import ConfirmSubmit from "@/components/confirm-submit";
 import ItemCard from "@/components/item-card";
+import MessageThread from "@/components/message-thread";
 import Notice from "@/components/notice";
 import SubmitButton from "@/components/submit-button";
-import { btnDanger, btnPrimary, btnSecondary, card, muted, pageTitle } from "@/components/ui";
+import { btnDanger, btnPrimary, btnSecondary, card, input, muted, pageTitle } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
-import { findMatches, getClaimsForItem, getItem, getPhotos, getStatusLog } from "@/lib/data";
+import {
+  attachMessages,
+  findMatches,
+  getClaimsForItem,
+  getItem,
+  getPhotos,
+  getStatusLog,
+} from "@/lib/data";
 import { photoUrl } from "@/lib/photos";
 
 function str(value: string | string[] | undefined): string {
@@ -53,6 +63,7 @@ export default async function ItemPage({
 
   const history = getStatusLog(item.id);
   const claims = getClaimsForItem(item.id);
+  const threads = attachMessages(claims);
   const matches = findMatches(item);
   const photos = getPhotos(item.id);
   const myClaim = user ? claims.find((claim) => claim.claimantId === user.userId) : undefined;
@@ -61,6 +72,16 @@ export default async function ItemPage({
   return (
     <div className="space-y-6">
       <Notice notice={str(sp.notice)} error={str(sp.error)} />
+
+      <div className="flex items-start gap-3 rounded-xl border border-amber-200/80 bg-amber-50 px-4 py-3">
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <p className="text-sm leading-6 text-amber-900">
+          <span className="font-medium">find-me never asks for money.</span> Never pay a
+          deposit or a &quot;delivery fee&quot; to get an item back — if anyone asks,
+          stop talking and report them below. Agree to hand over in a public campus
+          place such as the library or the canteen.
+        </p>
+      </div>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-2">
@@ -113,6 +134,17 @@ export default async function ItemPage({
                 <dt className="text-zinc-500">Date reported</dt>
                 <dd className="font-medium text-zinc-900">{item.dateReported}</dd>
               </div>
+              {item.verificationQuestion && (
+                <div className="col-span-2">
+                  <dt className="text-zinc-500">Verification question</dt>
+                  <dd className="font-medium text-zinc-900">
+                    {item.verificationQuestion}
+                  </dd>
+                  <dd className="mt-1 text-xs text-zinc-500">
+                    The owner will compare your answer against their private note.
+                  </dd>
+                </div>
+              )}
             </dl>
             <p className="mt-4 whitespace-pre-line text-sm leading-6 text-zinc-700">
               {item.description}
@@ -214,39 +246,97 @@ export default async function ItemPage({
                 Claims ({claims.length})
               </h2>
               <ul className="mt-3 space-y-4">
-                {claims.map((claim) => (
-                  <li key={claim.claimId} className="rounded-lg border border-zinc-200 p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-medium text-zinc-900">
-                        {claim.claimantName}
-                      </p>
-                      <ClaimBadge status={claim.claimStatus} />
-                    </div>
-                    <p className="mt-2 whitespace-pre-line text-sm text-zinc-700">
-                      {claim.proofAnswer}
-                    </p>
-                    <p className="mt-2 text-xs text-zinc-400">{claim.claimDate} UTC</p>
+                {claims.map((claim) => {
+                  const expected = item.expectedAnswer;
+                  const answersMatch =
+                    expected !== null &&
+                    claim.proofAnswer.trim().toLowerCase() ===
+                      expected.trim().toLowerCase();
 
-                    {claim.claimStatus === "pending" && (
-                      <div className="mt-3 flex gap-2">
-                        <form action={decideClaim}>
-                          <input type="hidden" name="claimId" value={claim.claimId} />
-                          <input type="hidden" name="decision" value="approved" />
-                          <SubmitButton className={btnPrimary} pendingText="Saving...">
-                            Approve
-                          </SubmitButton>
-                        </form>
-                        <form action={decideClaim}>
-                          <input type="hidden" name="claimId" value={claim.claimId} />
-                          <input type="hidden" name="decision" value="rejected" />
-                          <SubmitButton className={btnSecondary} pendingText="Saving...">
-                            Reject
-                          </SubmitButton>
-                        </form>
+                  return (
+                    <li key={claim.claimId} className="rounded-lg border border-zinc-200 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-medium text-zinc-900">
+                          {claim.claimantName}
+                        </p>
+                        <ClaimBadge status={claim.claimStatus} />
                       </div>
-                    )}
-                  </li>
-                ))}
+                      <p className="mt-2 whitespace-pre-line text-sm text-zinc-700">
+                        {claim.proofAnswer}
+                      </p>
+
+                      {expected && (
+                        <div className="mt-2 space-y-1 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
+                          <p className="text-xs font-medium text-zinc-500">
+                            Your expected answer — only you and the admins see this
+                          </p>
+                          <p className="text-sm text-zinc-900">{expected}</p>
+                          <p
+                            className={`text-xs font-medium ${
+                              answersMatch ? "text-emerald-700" : "text-amber-700"
+                            }`}
+                          >
+                            {answersMatch
+                              ? "The claimant's answer matches your note."
+                              : "The claimant's answer does not match your note — check carefully before approving."}
+                          </p>
+                        </div>
+                      )}
+
+                      <p className="mt-2 text-xs text-zinc-400">{claim.claimDate} UTC</p>
+
+                      {claim.claimStatus === "pending" && (
+                        <div className="mt-3 flex gap-2">
+                          <form action={decideClaim}>
+                            <input type="hidden" name="claimId" value={claim.claimId} />
+                            <input type="hidden" name="decision" value="approved" />
+                            <SubmitButton className={btnPrimary} pendingText="Saving...">
+                              Approve
+                            </SubmitButton>
+                          </form>
+                          <form action={decideClaim}>
+                            <input type="hidden" name="claimId" value={claim.claimId} />
+                            <input type="hidden" name="decision" value="rejected" />
+                            <SubmitButton className={btnSecondary} pendingText="Saving...">
+                              Reject
+                            </SubmitButton>
+                          </form>
+                        </div>
+                      )}
+
+                      <MessageThread
+                        claimId={claim.claimId}
+                        messages={threads.get(claim.claimId) ?? []}
+                        currentUserId={user?.userId ?? null}
+                        canPost
+                      />
+
+                      {user?.role !== "admin" && (
+                        <details className="mt-3">
+                          <summary className="cursor-pointer text-xs font-medium text-zinc-500 hover:text-zinc-700">
+                            Report this claim to the admins
+                          </summary>
+                          <form action={createFlag} className="mt-2 space-y-2">
+                            <input type="hidden" name="itemId" value={item.id} />
+                            <input type="hidden" name="claimId" value={claim.claimId} />
+                            <textarea
+                              name="reason"
+                              rows={2}
+                              required
+                              maxLength={500}
+                              minLength={3}
+                              placeholder="What looks suspicious about this claim?"
+                              className={input}
+                            />
+                            <SubmitButton className={btnSecondary} pendingText="Sending...">
+                              Send report
+                            </SubmitButton>
+                          </form>
+                        </details>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}
@@ -266,11 +356,17 @@ export default async function ItemPage({
                   Waiting for the owner or an admin to decide.
                 </p>
               )}
+              <MessageThread
+                claimId={myClaim.claimId}
+                messages={threads.get(myClaim.claimId) ?? []}
+                currentUserId={user?.userId ?? null}
+                canPost
+              />
             </section>
           )}
 
           {!canManage && user && item.status === "open" && !myPendingClaim && (
-            <ClaimForm itemId={item.id} />
+            <ClaimForm itemId={item.id} question={item.verificationQuestion} />
           )}
 
           {!user && item.status === "open" && (
@@ -282,6 +378,33 @@ export default async function ItemPage({
                 Sign in
               </Link>
             </section>
+          )}
+
+          {user && !canManage && (
+            <details className={`${card} cursor-pointer`}>
+              <summary className="text-sm font-medium text-zinc-700">
+                Report this listing
+              </summary>
+              <p className="mt-2 text-xs text-zinc-500">
+                Looks like a scam, a fake item or inappropriate content? The admins
+                review every report.
+              </p>
+              <form action={createFlag} className="mt-2 space-y-2">
+                <input type="hidden" name="itemId" value={item.id} />
+                <textarea
+                  name="reason"
+                  rows={2}
+                  required
+                  maxLength={500}
+                  minLength={3}
+                  placeholder="What looks wrong with this listing?"
+                  className={input}
+                />
+                <SubmitButton className={btnSecondary} pendingText="Sending...">
+                  Send report
+                </SubmitButton>
+              </form>
+            </details>
           )}
         </div>
       </div>

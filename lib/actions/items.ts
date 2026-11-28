@@ -40,6 +40,8 @@ export async function createItem(
     dateReported: singleLine(formData.get("dateReported")),
     categoryId: singleLine(formData.get("categoryId")),
     locationId: singleLine(formData.get("locationId")),
+    verificationQuestion: singleLine(formData.get("verificationQuestion")),
+    expectedAnswer: singleLine(formData.get("expectedAnswer")),
   };
 
   const result = parse(itemSchema, input);
@@ -58,8 +60,8 @@ export async function createItem(
 
   const info = db
     .prepare(
-      `INSERT INTO items (title, description, color, report_type, date_reported, category_id, location_id, reported_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO items (title, description, color, report_type, date_reported, category_id, location_id, reported_by, verification_question, expected_answer)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       result.data.title,
@@ -70,6 +72,8 @@ export async function createItem(
       categoryId,
       locationId,
       user.userId,
+      result.data.verificationQuestion || null,
+      result.data.expectedAnswer || null,
     );
 
   const itemId = Number(info.lastInsertRowid);
@@ -110,6 +114,8 @@ export async function updateItem(
     dateReported: singleLine(formData.get("dateReported")),
     categoryId: singleLine(formData.get("categoryId")),
     locationId: singleLine(formData.get("locationId")),
+    verificationQuestion: singleLine(formData.get("verificationQuestion")),
+    expectedAnswer: singleLine(formData.get("expectedAnswer")),
   };
 
   const result = parse(itemSchema, input);
@@ -144,7 +150,7 @@ export async function updateItem(
   db.prepare(
     `UPDATE items
      SET title = ?, description = ?, color = ?, report_type = ?, date_reported = ?,
-         category_id = ?, location_id = ?
+         category_id = ?, location_id = ?, verification_question = ?, expected_answer = ?
      WHERE item_id = ?`,
   ).run(
     result.data.title,
@@ -154,6 +160,8 @@ export async function updateItem(
     result.data.dateReported,
     categoryId,
     locationId,
+    result.data.verificationQuestion || null,
+    result.data.expectedAnswer || null,
     itemId,
   );
 

@@ -41,6 +41,11 @@ CREATE TABLE IF NOT EXISTS items (
   category_id   INTEGER NOT NULL REFERENCES categories (category_id),
   location_id   INTEGER NOT NULL REFERENCES locations (location_id),
   reported_by   INTEGER NOT NULL REFERENCES users (user_id),
+  -- Owner-set verification question asked of every claimant. The matching
+  -- expected_answer is never rendered outside the owner/admin claim review,
+  -- so a scammer reading the public listing cannot copy it.
+  verification_question TEXT,
+  expected_answer       TEXT,
   CHECK (length(title) BETWEEN 3 AND 100),
   CHECK (length(description) BETWEEN 5 AND 1000),
   CHECK (length(color) BETWEEN 2 AND 40),
@@ -66,6 +71,32 @@ CREATE TABLE IF NOT EXISTS status_log (
   changed_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
 );
 
+-- Private conversation between the claimant and the item owner for one claim.
+-- Kept inside the app (rather than WhatsApp/phone) so messages are on the record
+-- and an admin can review them if a dispute or scam is reported.
+CREATE TABLE IF NOT EXISTS messages (
+  message_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  claim_id   INTEGER NOT NULL REFERENCES claims (claim_id) ON DELETE CASCADE,
+  sender_id  INTEGER NOT NULL REFERENCES users (user_id),
+  body       TEXT NOT NULL,
+  sent_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (length(body) BETWEEN 1 AND 2000)
+);
+
+-- A user reports a suspicious listing (claim_id IS NULL) or a suspicious claim
+-- (claim_id set). Admins review the open ones from the admin page.
+CREATE TABLE IF NOT EXISTS flags (
+  flag_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id     INTEGER NOT NULL REFERENCES items (item_id) ON DELETE CASCADE,
+  claim_id    INTEGER REFERENCES claims (claim_id) ON DELETE SET NULL,
+  reporter_id INTEGER NOT NULL REFERENCES users (user_id),
+  reason      TEXT NOT NULL,
+  status      TEXT NOT NULL DEFAULT 'open'
+              CHECK (status IN ('open', 'reviewed')),
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (length(reason) BETWEEN 3 AND 500)
+);
+
 -- One row per stored photo file. The bytes live on disk under db/uploads/<item_id>/,
 -- the database only remembers which generated file belongs to which item.
 CREATE TABLE IF NOT EXISTS item_images (
@@ -85,3 +116,8 @@ CREATE INDEX IF NOT EXISTS idx_claims_item      ON claims (item_id);
 CREATE INDEX IF NOT EXISTS idx_claims_claimant  ON claims (claimant_id);
 CREATE INDEX IF NOT EXISTS idx_log_item         ON status_log (item_id);
 CREATE INDEX IF NOT EXISTS idx_images_item      ON item_images (item_id);
+CREATE INDEX IF NOT EXISTS idx_messages_claim   ON messages (claim_id);
+CREATE INDEX IF NOT EXISTS idx_messages_sender  ON messages (sender_id);
+CREATE INDEX IF NOT EXISTS idx_flags_item       ON flags (item_id);
+CREATE INDEX IF NOT EXISTS idx_flags_reporter   ON flags (reporter_id);
+CREATE INDEX IF NOT EXISTS idx_flags_status     ON flags (status);

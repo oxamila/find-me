@@ -73,7 +73,29 @@ export const itemSchema = z.object({
   dateReported: dateField,
   categoryId: idField("category"),
   locationId: idField("location"),
-});
+  // Both are optional, but they only make sense as a pair: a question with no
+  // stored answer cannot be checked, and an answer with no question is never asked.
+  verificationQuestion: z
+    .string()
+    .max(200, "The question must be 200 characters or fewer")
+    .refine(
+      (value) => value === "" || value.length >= 8,
+      "Ask a full question (at least 8 characters)",
+    ),
+  expectedAnswer: z
+    .string()
+    .max(300, "The answer must be 300 characters or fewer")
+    .refine(
+      (value) => value === "" || value.length >= 3,
+      "The expected answer must be at least 3 characters",
+    ),
+}).refine(
+  (data) => (data.verificationQuestion === "") === (data.expectedAnswer === ""),
+  {
+    message: "Add both the question and its expected answer, or leave both empty",
+    path: ["expectedAnswer"],
+  },
+);
 
 export const claimSchema = z.object({
   proofAnswer: z
@@ -81,6 +103,16 @@ export const claimSchema = z.object({
     .min(3, "Your answer must be at least 3 characters")
     .max(300, "Your answer must be 300 characters or fewer"),
 });
+
+export const messageBody = z
+  .string("Write a message first")
+  .min(1, "Write a message first")
+  .max(2000, "Messages must be 2000 characters or fewer");
+
+export const flagReason = z
+  .string("Describe what looks wrong")
+  .min(3, "Describe what looks wrong (at least 3 characters)")
+  .max(500, "The reason must be 500 characters or fewer");
 
 export const nameField = z
   .string("Name is required")
