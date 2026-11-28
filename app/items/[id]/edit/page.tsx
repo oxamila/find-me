@@ -4,7 +4,7 @@ import { updateItem } from "@/lib/actions/items";
 import ItemForm, { type ItemValues } from "@/components/item-form";
 import { btnSecondary, muted, pageTitle } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
-import { getItem, listCategories, listLocations } from "@/lib/data";
+import { getItem, getPhotos, listCategories, listLocations } from "@/lib/data";
 import { todayISO } from "@/lib/date";
 
 export const metadata = { title: "Edit item" };
@@ -53,6 +53,8 @@ export default async function EditItemPage({
         submitLabel="Save changes"
         initial={initial}
         today={todayISO()}
+        itemId={item.id}
+        photos={getPhotos(item.id)}
       />
 
       <Link href={`/items/${item.id}`} className={`${btnSecondary} mt-2`}>

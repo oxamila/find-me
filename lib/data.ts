@@ -1,4 +1,5 @@
 import { db } from "./db";
+import type { StoredPhoto } from "./photos";
 import type { ClaimStatus, ItemStatus, ReportType, Role } from "./types";
 
 export type Category = { id: number; name: string };
@@ -15,6 +16,7 @@ export type ItemSummary = {
   locationName: string;
   reporterId: number;
   reporterName: string;
+  photo: StoredPhoto | null;
 };
 
 export type ItemDetail = ItemSummary & {
@@ -81,6 +83,7 @@ function toSummary(row: Record<string, unknown>): ItemSummary {
     locationName: row.location_name as string,
     reporterId: row.reported_by as number,
     reporterName: row.reporter_name as string,
+    photo: null,
   };
 }
 
@@ -95,6 +98,33 @@ function toDetail(row: Record<string, unknown>): ItemDetail {
 
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+// Cards only need the first photo, so one query covers a whole listing.
+function attachPhotos(items: ItemSummary[]): void {
+  if (items.length === 0) return;
+  const ids = items.map((item) => item.id);
+  const rows = db
+    .prepare(
+      `SELECT item_id, image_id, file_name
+       FROM item_images
+       WHERE item_id IN (${ids.map(() => "?").join(", ")})
+       ORDER BY image_id`,
+    )
+    .all(...ids) as Record<string, unknown>[];
+
+  const first = new Map<number, StoredPhoto>();
+  for (const row of rows) {
+    const itemId = row.item_id as number;
+    if (!first.has(itemId)) {
+      first.set(itemId, {
+        imageId: row.image_id as number,
+        fileName: row.file_name as string,
+      });
+    }
+  }
+
+  for (const item of items) item.photo = first.get(item.id) ?? null;
 }
 
 export function listItems(filters: ItemFilters = {}): ItemSummary[] {
@@ -136,7 +166,9 @@ export function listItems(filters: ItemFilters = {}): ItemSummary[] {
   params.push(filters.limit ?? 200);
 
   const rows = db.prepare(sql).all(...params) as Record<string, unknown>[];
-  return rows.map(toSummary);
+  const items = rows.map(toSummary);
+  attachPhotos(items);
+  return items;
 }
 
 export function getItem(itemId: number): ItemDetail | null {
@@ -216,7 +248,47 @@ export function findMatches(item: ItemDetail, limit = 4): ItemSummary[] {
     unknown
   >[];
 
-  return rows.map(toSummary);
+  const matches = rows.map(toSummary);
+  attachPhotos(matches);
+  return matches;
+}
+
+export function getPhotos(itemId: number): StoredPhoto[] {
+  const rows = db
+    .prepare(
+      "SELECT image_id, file_name FROM item_images WHERE item_id = ? ORDER BY image_id",
+    )
+    .all(itemId) as Record<string, unknown>[];
+
+  return rows.map((row) => ({
+    imageId: row.image_id as number,
+    fileName: row.file_name as string,
+  }));
+}
+
+export function addPhoto(itemId: number, fileName: string): void {
+  db.prepare("INSERT INTO item_images (item_id, file_name) VALUES (?, ?)").run(
+    itemId,
+    fileName,
+  );
+}
+
+export function photoFileNames(itemId: number): string[] {
+  const rows = db
+    .prepare("SELECT file_name FROM item_images WHERE item_id = ? ORDER BY image_id")
+    .all(itemId) as { file_name: string }[];
+  return rows.map((row) => row.file_name);
+}
+
+// Only removes a row that really belongs to that item.
+export function removePhoto(itemId: number, imageId: number): StoredPhoto | null {
+  const row = db
+    .prepare("SELECT image_id, file_name FROM item_images WHERE image_id = ? AND item_id = ?")
+    .get(imageId, itemId) as { image_id: number; file_name: string } | undefined;
+  if (!row) return null;
+
+  db.prepare("DELETE FROM item_images WHERE image_id = ?").run(imageId);
+  return { imageId: row.image_id, fileName: row.file_name };
 }
 
 export function getCounts(): { total: number; lost: number; found: number; open: number } {

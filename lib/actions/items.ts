@@ -2,8 +2,16 @@
 
 import { redirect } from "next/navigation";
 import { requireUser } from "../auth";
-import { getItem } from "../data";
+import {
+  addPhoto,
+  getItem,
+  getPhotos,
+  photoFileNames,
+  removePhoto,
+} from "../data";
 import { db } from "../db";
+import { readPhotos, removePhotoDir, removePhotoFile, savePhotos } from "../images";
+import { MAX_PHOTOS } from "../photos";
 import { idField, itemSchema, parse, statusField } from "../schemas";
 import { paragraph, singleLine } from "../sanitize";
 import { applyStatus } from "../status";
@@ -45,6 +53,9 @@ export async function createItem(
     return { errors: { locationId: "Choose an existing location" }, values: input };
   }
 
+  const photos = await readPhotos(formData.getAll("photos"));
+  if (!photos.ok) return { errors: { photos: photos.error }, values: input };
+
   const info = db
     .prepare(
       `INSERT INTO items (title, description, color, report_type, date_reported, category_id, location_id, reported_by)
@@ -65,6 +76,14 @@ export async function createItem(
   db.prepare(
     "INSERT INTO status_log (item_id, old_status, new_status) VALUES (?, NULL, 'open')",
   ).run(itemId);
+
+  if (photos.files.length > 0) {
+    try {
+      for (const fileName of savePhotos(itemId, photos.files)) addPhoto(itemId, fileName);
+    } catch {
+      redirect(`/items/${itemId}?error=The report was saved but the photos could not be stored`);
+    }
+  }
 
   redirect(`/items/${itemId}?notice=Your report has been saved`);
 }
@@ -104,6 +123,24 @@ export async function updateItem(
     return { errors: { locationId: "Choose an existing location" }, values: input };
   }
 
+  const photos = await readPhotos(formData.getAll("photos"));
+  if (!photos.ok) return { errors: { photos: photos.error }, values: input };
+
+  const existing = getPhotos(itemId);
+  const requested = formData
+    .getAll("removePhoto")
+    .map((value) => String(value))
+    .filter((value) => /^\d{1,9}$/.test(value))
+    .map(Number);
+  const removing = existing.filter((photo) => requested.includes(photo.imageId));
+
+  if (existing.length - removing.length + photos.files.length > MAX_PHOTOS) {
+    return {
+      errors: { photos: `An item can have at most ${MAX_PHOTOS} photos.` },
+      values: input,
+    };
+  }
+
   db.prepare(
     `UPDATE items
      SET title = ?, description = ?, color = ?, report_type = ?, date_reported = ?,
@@ -120,6 +157,18 @@ export async function updateItem(
     itemId,
   );
 
+  for (const photo of removing) {
+    if (removePhoto(itemId, photo.imageId)) removePhotoFile(itemId, photo.fileName);
+  }
+
+  if (photos.files.length > 0) {
+    try {
+      for (const fileName of savePhotos(itemId, photos.files)) addPhoto(itemId, fileName);
+    } catch {
+      redirect(`/items/${itemId}?error=Changes were saved but the new photos could not be stored`);
+    }
+  }
+
   redirect(`/items/${itemId}?notice=Changes saved`);
 }
 
@@ -134,7 +183,10 @@ export async function deleteItem(formData: FormData): Promise<void> {
     redirect(`/items/${itemId}?error=Only the person who reported this item can delete it`);
   }
 
+  const files = photoFileNames(itemId);
   db.prepare("DELETE FROM items WHERE item_id = ?").run(itemId);
+  for (const fileName of files) removePhotoFile(itemId, fileName);
+  removePhotoDir(itemId);
   redirect("/items?notice=Item deleted");
 }
 

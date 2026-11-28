@@ -66,6 +66,17 @@ CREATE TABLE IF NOT EXISTS status_log (
   changed_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
 );
 
+-- One row per stored photo file. The bytes live on disk under db/uploads/<item_id>/,
+-- the database only remembers which generated file belongs to which item.
+CREATE TABLE IF NOT EXISTS item_images (
+  image_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id     INTEGER NOT NULL REFERENCES items (item_id) ON DELETE CASCADE,
+  file_name   TEXT NOT NULL UNIQUE,
+  uploaded_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (length(file_name) BETWEEN 10 AND 60),
+  CHECK (file_name GLOB '*.[a-z][a-z][a-z]')
+);
+
 CREATE INDEX IF NOT EXISTS idx_items_category   ON items (category_id);
 CREATE INDEX IF NOT EXISTS idx_items_location   ON items (location_id);
 CREATE INDEX IF NOT EXISTS idx_items_reporter   ON items (reported_by);
@@ -73,3 +84,4 @@ CREATE INDEX IF NOT EXISTS idx_items_type_state ON items (report_type, status);
 CREATE INDEX IF NOT EXISTS idx_claims_item      ON claims (item_id);
 CREATE INDEX IF NOT EXISTS idx_claims_claimant  ON claims (claimant_id);
 CREATE INDEX IF NOT EXISTS idx_log_item         ON status_log (item_id);
+CREATE INDEX IF NOT EXISTS idx_images_item      ON item_images (item_id);

@@ -48,8 +48,11 @@ FILES OF INTEREST
 -----------------
 db/schema.sql       table definitions (CREATE TABLE IF NOT EXISTS)
 db/campus.db        SQLite database, created locally, not committed
+db/uploads/         item photos, one folder per item, not committed
 lib/db.ts           connection, PRAGMAs, schema and seed on first run
+lib/images.ts       photo validation, generated names, writing and deleting files
 lib/actions/        server actions for authentication, items, claims and admin
+app/photos/         route that serves a stored photo
 app/                pages (App Router)
 components/         shared UI components
 .npmrc              install settings (better-sqlite3 ships prebuilt binaries)

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { decideClaim } from "@/lib/actions/claims";
@@ -11,7 +12,8 @@ import Notice from "@/components/notice";
 import SubmitButton from "@/components/submit-button";
 import { btnDanger, btnPrimary, btnSecondary, card, muted, pageTitle } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
-import { findMatches, getClaimsForItem, getItem, getStatusLog } from "@/lib/data";
+import { findMatches, getClaimsForItem, getItem, getPhotos, getStatusLog } from "@/lib/data";
+import { photoUrl } from "@/lib/photos";
 
 function str(value: string | string[] | undefined): string {
   return typeof value === "string" ? value : "";
@@ -52,6 +54,7 @@ export default async function ItemPage({
   const history = getStatusLog(item.id);
   const claims = getClaimsForItem(item.id);
   const matches = findMatches(item);
+  const photos = getPhotos(item.id);
   const myClaim = user ? claims.find((claim) => claim.claimantId === user.userId) : undefined;
   const myPendingClaim = myClaim && myClaim.claimStatus === "pending";
 
@@ -115,6 +118,33 @@ export default async function ItemPage({
               {item.description}
             </p>
           </section>
+
+          {photos.length > 0 && (
+            <section className={card}>
+              <h2 className="text-base font-semibold text-neutral-900">
+                Photos ({photos.length})
+              </h2>
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {photos.map((photo) => (
+                  <a
+                    key={photo.imageId}
+                    href={photoUrl(item.id, photo.fileName)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block"
+                  >
+                    <Image
+                      src={photoUrl(item.id, photo.fileName)}
+                      alt={item.title}
+                      width={600}
+                      height={400}
+                      className="h-40 w-full rounded-lg border border-neutral-200 object-cover"
+                    />
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
 
           <section className={card}>
             <h2 className="text-base font-semibold text-neutral-900">Status</h2>

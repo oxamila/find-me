@@ -43,3 +43,6 @@ next-env.d.ts
 # local database
 /db/*.db
 /db/*.db-*
+
+# uploaded photos
+/db/uploads/
