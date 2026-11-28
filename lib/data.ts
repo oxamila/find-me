@@ -8,6 +8,7 @@ export type Place = { id: number; name: string };
 export type ItemSummary = {
   id: number;
   title: string;
+  description: string;
   color: string;
   reportType: ReportType;
   status: ItemStatus;
@@ -20,7 +21,6 @@ export type ItemSummary = {
 };
 
 export type ItemDetail = ItemSummary & {
-  description: string;
   categoryId: number;
   locationId: number;
 };
@@ -75,6 +75,7 @@ function toSummary(row: Record<string, unknown>): ItemSummary {
   return {
     id: row.item_id as number,
     title: row.title as string,
+    description: row.description as string,
     color: row.color as string,
     reportType: row.report_type as ReportType,
     status: row.status as ItemStatus,
