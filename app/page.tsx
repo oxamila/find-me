@@ -32,9 +32,9 @@ export default async function HomePage() {
             Lost something on campus?
           </h1>
           <p className="max-w-2xl leading-relaxed text-zinc-500">
-            find-me is the shared board for lost and found items at Rajarata University.
+            Found It is the shared board for lost and found items at Rajarata University.
             Report what you lost or found, search the board, and claim an item by answering
-            a verification question.
+            the verification questions set by the owner.
           </p>
         </div>
 

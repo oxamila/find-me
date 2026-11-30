@@ -1,4 +1,4 @@
-# find-me — Lost & Found Campus Board
+# Found It — Lost & Found Campus Board
 
 A small web application for reporting and claiming lost and found items on campus.
 Built for the course **ICT 2308 Database Systems**, Rajarata University of Sri Lanka.

@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ShieldCheck, X } from "lucide-react";
 
-const SEEN_KEY = "find_me_safety_seen";
+const SEEN_KEY = "found-it-safety-seen";
 
 const TIPS = [
-  "find-me never asks for money — no deposits, delivery fees or top-ups.",
+  "Found It never asks for money — no deposits, delivery fees or top-ups.",
   "Keep chatting inside the app so an admin can review the conversation.",
   "Meet in a busy campus place: the library, the canteen or the main hall.",
   "Something feels off? Report the listing or claim and an admin will review it.",
@@ -77,7 +77,7 @@ export default function SafetyButton() {
                 <ShieldCheck className="h-4 w-4 text-white" />
               </span>
               <p className="text-sm font-semibold text-zinc-900">
-                Stay safe on find-me
+                Stay safe on Found It
               </p>
             </div>
             <button

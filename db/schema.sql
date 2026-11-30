@@ -1,4 +1,4 @@
--- find-me Lost & Found Campus Board
+-- Found It — Lost & Found Campus Board
 -- Relational schema, normalised to 3NF.
 
 PRAGMA foreign_keys = ON;

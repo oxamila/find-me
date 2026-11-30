@@ -35,7 +35,7 @@ export default async function Nav() {
             </svg>
           </span>
           <span className="text-[15px] font-semibold tracking-tight text-zinc-950">
-            find-me
+            Found It
           </span>
         </Link>
 

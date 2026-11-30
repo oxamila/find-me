@@ -10,8 +10,8 @@ const geistSans = Geist({
 
 export const metadata: Metadata = {
   title: {
-    default: "find-me — Lost & Found Campus Board",
-    template: "%s · find-me",
+    default: "Found It — Lost & Found Campus Board",
+    template: "%s · Found It",
   },
   description:
     "Report and claim lost and found items around campus: library, canteen, labs and more.",
@@ -25,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">{children}</main>
         <footer className="border-t border-zinc-200/80 py-6">
           <div className="mx-auto w-full max-w-5xl px-4 text-xs text-zinc-500 sm:px-6">
-            find-me campus lost and found board · ICT 2308 Database Systems
+            Found It campus lost and found board · ICT 2308 Database Systems
           </div>
         </footer>
       </body>

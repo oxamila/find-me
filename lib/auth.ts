@@ -4,11 +4,11 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import type { Role } from "./types";
 
-const COOKIE_NAME = "find_me_session";
+const COOKIE_NAME = "found_it_session";
 const SESSION_DAYS = 7;
 
 const secretKey = new TextEncoder().encode(
-  process.env.SESSION_SECRET ?? "find-me-local-session-secret",
+  process.env.SESSION_SECRET ?? "found-it-local-session-secret",
 );
 
 export type SessionUser = {
