@@ -7,6 +7,7 @@ import { createFlag } from "@/lib/actions/flags";
 import { changeItemStatus, deleteItem } from "@/lib/actions/items";
 import { ClaimBadge, StatusBadge, TypeBadge } from "@/components/badges";
 import ClaimForm from "@/components/claim-form";
+import AutoRefresh from "@/components/auto-refresh";
 import ConfirmSubmit from "@/components/confirm-submit";
 import ItemCard from "@/components/item-card";
 import MessageThread from "@/components/message-thread";
@@ -463,6 +464,10 @@ export default async function ItemPage({
           </div>
         </section>
       )}
+
+      {/* The chat thread is server-rendered, so poll the route to pick up new
+          messages from the other party. Only mounted when a thread is visible. */}
+      {((canManage && claims.length > 0) || myClaim) && <AutoRefresh />}
 
       <SafetyButton />
     </div>
