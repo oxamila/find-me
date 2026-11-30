@@ -49,3 +49,6 @@ next-env.d.ts
 
 # standalone database viewer (demo tool, not part of the app)
 /dbview/
+
+# reference photos used to create demo posts (not part of the app)
+/images/
