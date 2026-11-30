@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "../auth";
 import {
   addPhoto,
+  getClaimsForItem,
   getItem,
   getPhotos,
   photoFileNames,
@@ -12,18 +13,101 @@ import {
 import { db } from "../db";
 import { readPhotos, removePhotoDir, removePhotoFile, savePhotos } from "../images";
 import { MAX_PHOTOS } from "../photos";
-import { idField, itemSchema, parse, statusField } from "../schemas";
+import {
+  idField,
+  itemSchema,
+  parse,
+  questionPairSchema,
+  statusField,
+} from "../schemas";
 import { paragraph, singleLine } from "../sanitize";
 import { applyStatus } from "../status";
 import type { ActionState } from "../types";
+
+// Max verification questions per item (mirrored as literal 5s in item-form).
+const MAX_QUESTIONS = 5;
 
 function readId(formData: FormData, name: string): number | null {
   const result = parse(idField("item"), singleLine(formData.get(name)));
   return result.ok ? result.data : null;
 }
 
-function exists(table: "categories" | "locations", id: number): boolean {
-  return Boolean(db.prepare(`SELECT 1 FROM ${table} WHERE ${table === "categories" ? "category_id" : "location_id"} = ?`).get(id));
+function categoryName(id: number): string | null {
+  const row = db
+    .prepare("SELECT category_name FROM categories WHERE category_id = ?")
+    .get(id) as { category_name: string } | undefined;
+  return row?.category_name ?? null;
+}
+
+function locationExists(id: number): boolean {
+  return Boolean(
+    db.prepare("SELECT 1 FROM locations WHERE location_id = ?").get(id),
+  );
+}
+
+// The form posts repeated name="question" / name="expectedAnswer" inputs as a
+// list of pairs. Rows left entirely empty are ignored; every other row must
+// pass questionPairSchema, and failures get indexed keys (question-0, answer-1,
+// ...) so each row shows its own message.
+function readQuestions(formData: FormData): {
+  raw: { question: string; expectedAnswer: string }[];
+  pairs: { question: string; expectedAnswer: string }[];
+  errors: Record<string, string>;
+} {
+  const questions = formData.getAll("question").map((v) => singleLine(v));
+  const answers = formData.getAll("expectedAnswer").map((v) => singleLine(v));
+  const count = Math.max(questions.length, answers.length);
+
+  const raw: { question: string; expectedAnswer: string }[] = [];
+  const pairs: typeof raw = [];
+  const errors: Record<string, string> = {};
+
+  if (count > MAX_QUESTIONS) {
+    errors._ = `An item can have at most ${MAX_QUESTIONS} verification questions`;
+  }
+
+  for (let i = 0; i < count && i < MAX_QUESTIONS; i++) {
+    const entry = {
+      question: questions[i] ?? "",
+      expectedAnswer: answers[i] ?? "",
+    };
+    raw.push(entry);
+    if (entry.question === "" && entry.expectedAnswer === "") continue;
+
+    const result = parse(questionPairSchema, entry);
+    if (!result.ok) {
+      if (result.errors.question) errors[`question-${i}`] = result.errors.question;
+      if (result.errors.expectedAnswer) {
+        errors[`answer-${i}`] = result.errors.expectedAnswer;
+      }
+      continue;
+    }
+    pairs.push(result.data);
+  }
+
+  return { raw, pairs, errors };
+}
+
+// "Other" categories must say what the item actually is (e.g. "Laptop");
+// every other category stores NULL so the free text never leaks elsewhere.
+function resolveOtherType(
+  categoryId: number,
+  otherType: string,
+):
+  | { ok: true; value: string | null }
+  | { ok: false; error: Record<string, string> } {
+  const name = categoryName(categoryId);
+  if (name === null) {
+    return { ok: false, error: { categoryId: "Choose an existing category" } };
+  }
+  if (name !== "Other") return { ok: true, value: null };
+  if (otherType.trim().length < 3) {
+    return {
+      ok: false,
+      error: { otherType: 'Say what kind of item this is (e.g. "Laptop")' },
+    };
+  }
+  return { ok: true, value: otherType.trim() };
 }
 
 export async function createItem(
@@ -40,46 +124,62 @@ export async function createItem(
     dateReported: singleLine(formData.get("dateReported")),
     categoryId: singleLine(formData.get("categoryId")),
     locationId: singleLine(formData.get("locationId")),
-    verificationQuestion: singleLine(formData.get("verificationQuestion")),
-    expectedAnswer: singleLine(formData.get("expectedAnswer")),
+    otherType: singleLine(formData.get("otherType")),
   };
+  const { raw: questions, pairs, errors: questionErrors } = readQuestions(formData);
+  // Questions ride along in values (JSON) so a failed submit redisplaysthem.
+  const values = { ...input, questions: JSON.stringify(questions) };
 
   const result = parse(itemSchema, input);
-  if (!result.ok) return { errors: result.errors, values: input };
+  if (!result.ok) return { errors: result.errors, values };
 
   const { categoryId, locationId } = result.data;
-  if (!exists("categories", categoryId)) {
-    return { errors: { categoryId: "Choose an existing category" }, values: input };
+  const other = resolveOtherType(categoryId, input.otherType);
+  if (!other.ok) return { errors: other.error, values };
+  if (!locationExists(locationId)) {
+    return { errors: { locationId: "Choose an existing location" }, values };
   }
-  if (!exists("locations", locationId)) {
-    return { errors: { locationId: "Choose an existing location" }, values: input };
+  if (Object.keys(questionErrors).length > 0) {
+    return { errors: questionErrors, values };
   }
 
   const photos = await readPhotos(formData.getAll("photos"));
-  if (!photos.ok) return { errors: { photos: photos.error }, values: input };
+  if (!photos.ok) return { errors: { photos: photos.error }, values };
 
-  const info = db
-    .prepare(
-      `INSERT INTO items (title, description, color, report_type, date_reported, category_id, location_id, reported_by, verification_question, expected_answer)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(
-      result.data.title,
-      result.data.description,
-      result.data.color,
-      result.data.reportType,
-      result.data.dateReported,
-      categoryId,
-      locationId,
-      user.userId,
-      result.data.verificationQuestion || null,
-      result.data.expectedAnswer || null,
-    );
-
-  const itemId = Number(info.lastInsertRowid);
-  db.prepare(
+  const insertItem = db.prepare(
+    `INSERT INTO items (title, description, color, report_type, date_reported,
+                        category_id, location_id, reported_by, other_type)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const insertQuestion = db.prepare(
+    `INSERT INTO item_questions (item_id, question, expected_answer)
+     VALUES (?, ?, ?)`,
+  );
+  const logStatus = db.prepare(
     "INSERT INTO status_log (item_id, old_status, new_status) VALUES (?, NULL, 'open')",
-  ).run(itemId);
+  );
+
+  const itemId = Number(
+    db.transaction(() => {
+      const info = insertItem.run(
+        result.data.title,
+        result.data.description,
+        result.data.color,
+        result.data.reportType,
+        result.data.dateReported,
+        categoryId,
+        locationId,
+        user.userId,
+        other.value,
+      );
+      const id = Number(info.lastInsertRowid);
+      logStatus.run(id);
+      for (const pair of pairs) {
+        insertQuestion.run(id, pair.question, pair.expectedAnswer);
+      }
+      return id;
+    })(),
+  );
 
   if (photos.files.length > 0) {
     try {
@@ -114,23 +214,26 @@ export async function updateItem(
     dateReported: singleLine(formData.get("dateReported")),
     categoryId: singleLine(formData.get("categoryId")),
     locationId: singleLine(formData.get("locationId")),
-    verificationQuestion: singleLine(formData.get("verificationQuestion")),
-    expectedAnswer: singleLine(formData.get("expectedAnswer")),
+    otherType: singleLine(formData.get("otherType")),
   };
+  const { raw: questions, pairs, errors: questionErrors } = readQuestions(formData);
+  const values = { ...input, questions: JSON.stringify(questions) };
 
   const result = parse(itemSchema, input);
-  if (!result.ok) return { errors: result.errors, values: input };
+  if (!result.ok) return { errors: result.errors, values };
 
   const { categoryId, locationId } = result.data;
-  if (!exists("categories", categoryId)) {
-    return { errors: { categoryId: "Choose an existing category" }, values: input };
+  const other = resolveOtherType(categoryId, input.otherType);
+  if (!other.ok) return { errors: other.error, values };
+  if (!locationExists(locationId)) {
+    return { errors: { locationId: "Choose an existing location" }, values };
   }
-  if (!exists("locations", locationId)) {
-    return { errors: { locationId: "Choose an existing location" }, values: input };
+  if (Object.keys(questionErrors).length > 0) {
+    return { errors: questionErrors, values };
   }
 
   const photos = await readPhotos(formData.getAll("photos"));
-  if (!photos.ok) return { errors: { photos: photos.error }, values: input };
+  if (!photos.ok) return { errors: { photos: photos.error }, values };
 
   const existing = getPhotos(itemId);
   const requested = formData
@@ -143,27 +246,48 @@ export async function updateItem(
   if (existing.length - removing.length + photos.files.length > MAX_PHOTOS) {
     return {
       errors: { photos: `An item can have at most ${MAX_PHOTOS} photos.` },
-      values: input,
+      values,
     };
   }
 
-  db.prepare(
+  // Questions are immutable once someone has claimed: the claimant answered
+  // the old ones and swapping them mid-review would make the answers
+  // meaningless. The edit form hides the section; this guards the server too.
+  const hasClaims = getClaimsForItem(itemId).length > 0;
+
+  const updateStatement = db.prepare(
     `UPDATE items
      SET title = ?, description = ?, color = ?, report_type = ?, date_reported = ?,
-         category_id = ?, location_id = ?, verification_question = ?, expected_answer = ?
+         category_id = ?, location_id = ?, other_type = ?
      WHERE item_id = ?`,
-  ).run(
-    result.data.title,
-    result.data.description,
-    result.data.color,
-    result.data.reportType,
-    result.data.dateReported,
-    categoryId,
-    locationId,
-    result.data.verificationQuestion || null,
-    result.data.expectedAnswer || null,
-    itemId,
   );
+  const deleteQuestions = db.prepare(
+    "DELETE FROM item_questions WHERE item_id = ?",
+  );
+  const insertQuestion = db.prepare(
+    `INSERT INTO item_questions (item_id, question, expected_answer)
+     VALUES (?, ?, ?)`,
+  );
+
+  db.transaction(() => {
+    updateStatement.run(
+      result.data.title,
+      result.data.description,
+      result.data.color,
+      result.data.reportType,
+      result.data.dateReported,
+      categoryId,
+      locationId,
+      other.value,
+      itemId,
+    );
+    if (!hasClaims) {
+      deleteQuestions.run(itemId);
+      for (const pair of pairs) {
+        insertQuestion.run(itemId, pair.question, pair.expectedAnswer);
+      }
+    }
+  })();
 
   for (const photo of removing) {
     if (removePhoto(itemId, photo.imageId)) removePhotoFile(itemId, photo.fileName);
@@ -177,7 +301,11 @@ export async function updateItem(
     }
   }
 
-  redirect(`/items/${itemId}?notice=Changes saved`);
+  redirect(
+    hasClaims
+      ? `/items/${itemId}?notice=Changes saved (verification questions were kept because claims already exist)`
+      : `/items/${itemId}?notice=Changes saved`,
+  );
 }
 
 export async function deleteItem(formData: FormData): Promise<void> {

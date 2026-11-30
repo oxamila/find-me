@@ -21,6 +21,10 @@ export default function ItemCard({ item }: { item: ItemSummary }) {
   };
 
   const cover = item.photos[0];
+  const categoryLabel =
+    item.categoryName === "Other" && item.otherType
+      ? item.otherType
+      : item.categoryName;
   const claims =
     item.claimCount === 0
       ? "No claims yet"
@@ -58,7 +62,7 @@ export default function ItemCard({ item }: { item: ItemSummary }) {
             </div>
 
             <p className="text-xs text-zinc-500">
-              {item.categoryName} · {item.locationName} · {item.color}
+              {categoryLabel} · {item.locationName} · {item.color}
             </p>
 
             <p className="border-t border-zinc-100 pt-2.5 text-xs text-zinc-400">
@@ -138,7 +142,7 @@ export default function ItemCard({ item }: { item: ItemSummary }) {
           )}
 
           <p className={muted}>
-            {item.categoryName} · {item.locationName} · {item.color}
+            {categoryLabel} · {item.locationName} · {item.color}
           </p>
 
           <p className="whitespace-pre-line text-sm leading-6 text-zinc-700">

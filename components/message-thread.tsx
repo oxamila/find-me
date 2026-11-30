@@ -61,6 +61,10 @@ export default function MessageThread({
       {canPost && (
         <form action={sendMessage} className="space-y-2">
           <input type="hidden" name="claimId" value={claimId} />
+          <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-600">
+            Agree to hand over in a public campus place — never pay a deposit or
+            a &quot;delivery fee&quot;.
+          </p>
           <textarea
             name="body"
             rows={2}

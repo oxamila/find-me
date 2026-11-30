@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireUser } from "../auth";
-import { getItem } from "../data";
+import { getQuestionsForItem, getItem } from "../data";
 import { db } from "../db";
 import { claimSchema, decisionField, idField, parse } from "../schemas";
 import { paragraph, singleLine } from "../sanitize";
@@ -16,19 +16,17 @@ export async function createClaim(
   const user = await requireUser();
 
   const itemId = parse(idField("item"), singleLine(formData.get("itemId")));
-  const input = { proofAnswer: paragraph(formData.get("proofAnswer")) };
-  if (!itemId.ok) return { errors: { _: "That item does not exist" }, values: input };
-
-  const result = parse(claimSchema, input);
-  if (!result.ok) return { errors: result.errors, values: input };
+  if (!itemId.ok) {
+    return { errors: { _: "That item does not exist" }, values: {} };
+  }
 
   const item = getItem(itemId.data);
-  if (!item) return { errors: { _: "That item does not exist" }, values: input };
+  if (!item) return { errors: { _: "That item does not exist" }, values: {} };
   if (item.reporterId === user.userId) {
-    return { errors: { _: "You cannot claim an item that you reported" }, values: input };
+    return { errors: { _: "You cannot claim an item that you reported" }, values: {} };
   }
   if (item.status !== "open") {
-    return { errors: { _: "This item is no longer open for claims" }, values: input };
+    return { errors: { _: "This item is no longer open for claims" }, values: {} };
   }
 
   const existing = db
@@ -40,13 +38,53 @@ export async function createClaim(
   if (existing && existing.claim_status === "pending") {
     return {
       errors: { _: "You already have a claim waiting on this item" },
-      values: input,
+      values: {},
     };
   }
 
-  db.prepare(
-    "INSERT INTO claims (item_id, claimant_id, proof_answer) VALUES (?, ?, ?)",
-  ).run(item.id, user.userId, result.data.proofAnswer);
+  // Items with verification questions: one answer per question, posted as
+  // answer-<questionId>. Items without: the general proof answer.
+  const questions = getQuestionsForItem(item.id);
+  const values: Record<string, string> = {};
+  const answers: { questionId: number | null; answer: string }[] = [];
+  const errors: Record<string, string> = {};
+
+  if (questions.length > 0) {
+    for (const question of questions) {
+      const answer = paragraph(formData.get(`answer-${question.questionId}`));
+      values[`answer-${question.questionId}`] = answer;
+      const parsed = parse(claimSchema, { proofAnswer: answer });
+      if (!parsed.ok) {
+        errors[`answer-${question.questionId}`] =
+          parsed.errors.proofAnswer ?? "This answer is required";
+        continue;
+      }
+      answers.push({ questionId: question.questionId, answer: parsed.data.proofAnswer });
+    }
+    if (Object.keys(errors).length > 0) return { errors, values };
+  } else {
+    const input = { proofAnswer: paragraph(formData.get("proofAnswer")) };
+    const parsed = parse(claimSchema, input);
+    if (!parsed.ok) return { errors: parsed.errors, values: input };
+    answers.push({ questionId: null, answer: parsed.data.proofAnswer });
+    Object.assign(values, input);
+  }
+
+  const insertClaim = db.prepare(
+    "INSERT INTO claims (item_id, claimant_id) VALUES (?, ?)",
+  );
+  const insertAnswer = db.prepare(
+    "INSERT INTO claim_answers (claim_id, question_id, answer) VALUES (?, ?, ?)",
+  );
+
+  db.transaction(() => {
+    const claimId = Number(
+      insertClaim.run(item.id, user.userId).lastInsertRowid,
+    );
+    for (const entry of answers) {
+      insertAnswer.run(claimId, entry.questionId, entry.answer);
+    }
+  })();
 
   redirect(`/items/${item.id}?notice=Your claim has been sent to the owner`);
 }

@@ -41,14 +41,14 @@ CREATE TABLE IF NOT EXISTS items (
   category_id   INTEGER NOT NULL REFERENCES categories (category_id),
   location_id   INTEGER NOT NULL REFERENCES locations (location_id),
   reported_by   INTEGER NOT NULL REFERENCES users (user_id),
-  -- Owner-set verification question asked of every claimant. The matching
-  -- expected_answer is never rendered outside the owner/admin claim review,
-  -- so a scammer reading the public listing cannot copy it.
-  verification_question TEXT,
-  expected_answer       TEXT,
+  -- Free-text item type used only when the category is "Other" (category
+  -- "Other" + other_type "Laptop"). NULL for every other category, so no
+  -- name is ever copied from the categories table (still 3NF).
+  other_type    TEXT,
   CHECK (length(title) BETWEEN 3 AND 100),
   CHECK (length(description) BETWEEN 5 AND 1000),
   CHECK (length(color) BETWEEN 2 AND 40),
+  CHECK (other_type IS NULL OR length(other_type) BETWEEN 3 AND 40),
   CHECK (date_reported GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
 );
 
@@ -56,11 +56,33 @@ CREATE TABLE IF NOT EXISTS claims (
   claim_id     INTEGER PRIMARY KEY AUTOINCREMENT,
   item_id      INTEGER NOT NULL REFERENCES items (item_id) ON DELETE CASCADE,
   claimant_id  INTEGER NOT NULL REFERENCES users (user_id),
-  proof_answer TEXT NOT NULL,
   claim_status TEXT NOT NULL DEFAULT 'pending'
                CHECK (claim_status IN ('pending', 'approved', 'rejected')),
-  claim_date   TEXT NOT NULL DEFAULT (datetime('now')),
-  CHECK (length(proof_answer) BETWEEN 3 AND 300)
+  claim_date   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Verification questions the owner sets on a report: one item has many
+-- questions. question/expected_answer are public/private respectively —
+-- expected_answer is never rendered outside the owner/admin claim review,
+-- so a scammer reading the public listing cannot copy it.
+CREATE TABLE IF NOT EXISTS item_questions (
+  question_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id         INTEGER NOT NULL REFERENCES items (item_id) ON DELETE CASCADE,
+  question        TEXT NOT NULL,
+  expected_answer TEXT NOT NULL,
+  CHECK (length(question) BETWEEN 8 AND 200),
+  CHECK (length(expected_answer) BETWEEN 3 AND 300)
+);
+
+-- One row per answer inside a claim. question_id links it to the owner's
+-- question; it is NULL for the general proof answer of an item that has no
+-- questions. One answer per question per claim (unique index).
+CREATE TABLE IF NOT EXISTS claim_answers (
+  answer_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+  claim_id    INTEGER NOT NULL REFERENCES claims (claim_id) ON DELETE CASCADE,
+  question_id INTEGER REFERENCES item_questions (question_id) ON DELETE CASCADE,
+  answer      TEXT NOT NULL,
+  CHECK (length(answer) BETWEEN 3 AND 300)
 );
 
 CREATE TABLE IF NOT EXISTS status_log (
@@ -121,3 +143,9 @@ CREATE INDEX IF NOT EXISTS idx_messages_sender  ON messages (sender_id);
 CREATE INDEX IF NOT EXISTS idx_flags_item       ON flags (item_id);
 CREATE INDEX IF NOT EXISTS idx_flags_reporter   ON flags (reporter_id);
 CREATE INDEX IF NOT EXISTS idx_flags_status     ON flags (status);
+CREATE INDEX IF NOT EXISTS idx_questions_item   ON item_questions (item_id);
+CREATE INDEX IF NOT EXISTS idx_answers_claim    ON claim_answers (claim_id);
+-- At most one answer per question per claim (NULL question_id = the single
+-- general proof answer of a question-less item, covered by idx_answers_claim).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_answers_claim_question
+  ON claim_answers (claim_id, question_id) WHERE question_id IS NOT NULL;

@@ -14,6 +14,8 @@ export type ItemSummary = {
   status: ItemStatus;
   dateReported: string;
   categoryName: string;
+  // Free-text type ("Laptop") when categoryName is "Other", else null.
+  otherType: string | null;
   locationName: string;
   reporterId: number;
   reporterName: string;
@@ -24,8 +26,22 @@ export type ItemSummary = {
 export type ItemDetail = ItemSummary & {
   categoryId: number;
   locationId: number;
-  verificationQuestion: string | null;
-  expectedAnswer: string | null;
+};
+
+// One verification question of an item (public part only — expectedAnswer is
+// fetched separately for the owner/admin claim review).
+export type ItemQuestion = {
+  questionId: number;
+  question: string;
+  expectedAnswer?: string;
+};
+
+// One answer inside a claim. questionId is null for the general proof answer
+// of an item that has no verification questions.
+export type ClaimAnswer = {
+  questionId: number | null;
+  question: string | null;
+  answer: string;
 };
 
 export type StatusLogEntry = {
@@ -40,7 +56,7 @@ export type ClaimRow = {
   itemId: number;
   claimantId: number;
   claimantName: string;
-  proofAnswer: string;
+  answers: ClaimAnswer[];
   claimStatus: ClaimStatus;
   claimDate: string;
 };
@@ -88,8 +104,7 @@ export type ItemFilters = {
 
 const ITEM_SELECT = `
   SELECT i.item_id, i.title, i.color, i.report_type, i.status, i.date_reported,
-         i.category_id, i.location_id, i.reported_by, i.description,
-         i.verification_question, i.expected_answer,
+         i.category_id, i.location_id, i.reported_by, i.description, i.other_type,
          c.category_name, l.location_name, u.full_name AS reporter_name
   FROM items i
   JOIN categories c ON c.category_id = i.category_id
@@ -106,6 +121,7 @@ function toSummary(row: Record<string, unknown>): ItemSummary {
     status: row.status as ItemStatus,
     dateReported: row.date_reported as string,
     categoryName: row.category_name as string,
+    otherType: (row.other_type as string | null) ?? null,
     locationName: row.location_name as string,
     reporterId: row.reported_by as number,
     reporterName: row.reporter_name as string,
@@ -120,8 +136,6 @@ function toDetail(row: Record<string, unknown>): ItemDetail {
     description: row.description as string,
     categoryId: row.category_id as number,
     locationId: row.location_id as number,
-    verificationQuestion: (row.verification_question as string | null) ?? null,
-    expectedAnswer: (row.expected_answer as string | null) ?? null,
   };
 }
 
@@ -182,9 +196,10 @@ export function listItems(filters: ItemFilters = {}): ItemSummary[] {
   if (filters.q) {
     const pattern = `%${escapeLike(filters.q.toLowerCase())}%`;
     where.push(
-      "(lower(i.title) LIKE ? ESCAPE '\\' OR lower(i.description) LIKE ? ESCAPE '\\' OR lower(i.color) LIKE ? ESCAPE '\\')",
+      `(lower(i.title) LIKE ? ESCAPE '\\' OR lower(i.description) LIKE ? ESCAPE '\\'
+        OR lower(i.color) LIKE ? ESCAPE '\\' OR lower(COALESCE(i.other_type, '')) LIKE ? ESCAPE '\\')`,
     );
-    params.push(pattern, pattern, pattern);
+    params.push(pattern, pattern, pattern, pattern);
   }
   if (filters.categoryId) {
     where.push("i.category_id = ?");
@@ -261,27 +276,70 @@ export function getStatusLog(itemId: number): StatusLogEntry[] {
   }));
 }
 
-export function getClaimsForItem(itemId: number): ClaimRow[] {
+// Verification questions of one item. withAnswers is for the owner/admin claim
+// review only — public callers must never receive the expected answers.
+export function getQuestionsForItem(
+  itemId: number,
+  withAnswers = false,
+): ItemQuestion[] {
   const rows = db
     .prepare(
-      `SELECT c.claim_id, c.item_id, c.claimant_id, c.proof_answer, c.claim_status,
-              c.claim_date, u.full_name AS claimant_name
-       FROM claims c
-       JOIN users u ON u.user_id = c.claimant_id
-       WHERE c.item_id = ?
-       ORDER BY c.claim_id DESC`,
+      `SELECT question_id, question${withAnswers ? ", expected_answer" : ""}
+       FROM item_questions
+       WHERE item_id = ?
+       ORDER BY question_id`,
     )
     .all(itemId) as Record<string, unknown>[];
 
   return rows.map((row) => ({
-    claimId: row.claim_id as number,
-    itemId: row.item_id as number,
-    claimantId: row.claimant_id as number,
-    claimantName: row.claimant_name as string,
-    proofAnswer: row.proof_answer as string,
-    claimStatus: row.claim_status as ClaimStatus,
-    claimDate: row.claim_date as string,
+    questionId: row.question_id as number,
+    question: row.question as string,
+    ...(withAnswers ? { expectedAnswer: row.expected_answer as string } : {}),
   }));
+}
+
+// Every claim of an item with its per-question answers (one batch query per
+// claim list). question_id null = the general proof answer.
+export function getClaimsForItem(itemId: number): ClaimRow[] {
+  const rows = db
+    .prepare(
+      `SELECT c.claim_id, c.item_id, c.claimant_id, c.claim_status,
+              c.claim_date, u.full_name AS claimant_name,
+              a.question_id, a.answer, q.question
+       FROM claims c
+       JOIN users u ON u.user_id = c.claimant_id
+       LEFT JOIN claim_answers a ON a.claim_id = c.claim_id
+       LEFT JOIN item_questions q ON q.question_id = a.question_id
+       WHERE c.item_id = ?
+       ORDER BY c.claim_id DESC, a.answer_id`,
+    )
+    .all(itemId) as Record<string, unknown>[];
+
+  const claims = new Map<number, ClaimRow>();
+  for (const row of rows) {
+    const claimId = row.claim_id as number;
+    let claim = claims.get(claimId);
+    if (!claim) {
+      claim = {
+        claimId,
+        itemId: row.item_id as number,
+        claimantId: row.claimant_id as number,
+        claimantName: row.claimant_name as string,
+        answers: [],
+        claimStatus: row.claim_status as ClaimStatus,
+        claimDate: row.claim_date as string,
+      };
+      claims.set(claimId, claim);
+    }
+    if (row.answer !== null && row.answer !== undefined) {
+      claim.answers.push({
+        questionId: (row.question_id as number | null) ?? null,
+        question: (row.question as string | null) ?? null,
+        answer: row.answer as string,
+      });
+    }
+  }
+  return [...claims.values()];
 }
 
 // One query per claim-list gives the whole conversation for every claim shown.
@@ -450,7 +508,7 @@ export function getCounts(): { total: number; lost: number; found: number; open:
 export function listMyClaims(userId: number) {
   const rows = db
     .prepare(
-      `SELECT c.claim_id, c.proof_answer, c.claim_status, c.claim_date,
+      `SELECT c.claim_id, c.claim_status, c.claim_date,
               i.item_id, i.title, i.report_type, i.status AS item_status
        FROM claims c
        JOIN items i ON i.item_id = c.item_id
@@ -465,7 +523,6 @@ export function listMyClaims(userId: number) {
     title: row.title as string,
     reportType: row.report_type as ReportType,
     itemStatus: row.item_status as ItemStatus,
-    proofAnswer: row.proof_answer as string,
     claimStatus: row.claim_status as ClaimStatus,
     claimDate: row.claim_date as string,
   }));

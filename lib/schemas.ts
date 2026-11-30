@@ -73,29 +73,29 @@ export const itemSchema = z.object({
   dateReported: dateField,
   categoryId: idField("category"),
   locationId: idField("location"),
-  // Both are optional, but they only make sense as a pair: a question with no
-  // stored answer cannot be checked, and an answer with no question is never asked.
-  verificationQuestion: z
+  // Only shown when the category is "Other" (the action knows the category and
+  // enforces it). Empty for every other category so it stores as NULL.
+  otherType: z
     .string()
-    .max(200, "The question must be 200 characters or fewer")
+    .max(40, "The item type must be 40 characters or fewer")
     .refine(
-      (value) => value === "" || value.length >= 8,
-      "Ask a full question (at least 8 characters)",
+      (value) => value === "" || value.trim().length >= 3,
+      "Describe the item type (at least 3 characters)",
     ),
+});
+
+// One verification question of an item: question and expected answer are a
+// pair and only ever submitted together (zipper in the item action).
+export const questionPairSchema = z.object({
+  question: z
+    .string("The question is required")
+    .min(8, "Ask a full question (at least 8 characters)")
+    .max(200, "The question must be 200 characters or fewer"),
   expectedAnswer: z
-    .string()
-    .max(300, "The answer must be 300 characters or fewer")
-    .refine(
-      (value) => value === "" || value.length >= 3,
-      "The expected answer must be at least 3 characters",
-    ),
-}).refine(
-  (data) => (data.verificationQuestion === "") === (data.expectedAnswer === ""),
-  {
-    message: "Add both the question and its expected answer, or leave both empty",
-    path: ["expectedAnswer"],
-  },
-);
+    .string("The expected answer is required")
+    .min(3, "The expected answer must be at least 3 characters")
+    .max(300, "The expected answer must be 300 characters or fewer"),
+});
 
 export const claimSchema = z.object({
   proofAnswer: z

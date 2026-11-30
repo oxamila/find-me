@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useActionState } from "react";
+import { useEffect, useActionState, useRef, useState } from "react";
 import { initialState, type ActionState } from "@/lib/types";
 import FieldError from "@/components/field-error";
 import SubmitButton from "@/components/submit-button";
@@ -16,9 +16,10 @@ export type ItemValues = {
   dateReported: string;
   categoryId: string;
   locationId: string;
-  verificationQuestion: string;
-  expectedAnswer: string;
+  otherType: string;
 };
+
+type QuestionPair = { question: string; expectedAnswer: string };
 
 const emptyValues: ItemValues = {
   title: "",
@@ -28,9 +29,30 @@ const emptyValues: ItemValues = {
   dateReported: "",
   categoryId: "",
   locationId: "",
-  verificationQuestion: "",
-  expectedAnswer: "",
+  otherType: "",
 };
+
+// Server actions return the entered values (plus a JSON list of question
+// rows) after a validation error; adopt them without touching what the user
+// typed since submitting.
+function valuesFrom(state: ActionState, initial?: ItemValues): ItemValues {
+  return { ...emptyValues, ...initial, ...(state.values ?? {}) };
+}
+
+function questionsFrom(state: ActionState, fallback: QuestionPair[]): QuestionPair[] {
+  const raw = state.values?.questions;
+  if (raw === undefined) return fallback;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return fallback;
+    return parsed.map((entry) => ({
+      question: String((entry as QuestionPair).question ?? ""),
+      expectedAnswer: String((entry as QuestionPair).expectedAnswer ?? ""),
+    }));
+  } catch {
+    return fallback;
+  }
+}
 
 export default function ItemForm({
   action,
@@ -41,6 +63,8 @@ export default function ItemForm({
   today,
   itemId,
   photos = [],
+  initialQuestions = [],
+  questionsLocked = false,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   categories: { id: number; name: string }[];
@@ -50,11 +74,80 @@ export default function ItemForm({
   today: string;
   itemId?: number;
   photos?: StoredPhoto[];
+  initialQuestions?: QuestionPair[];
+  questionsLocked?: boolean;
 }) {
   const [state, formAction] = useActionState(action, initialState);
 
-  const value = (key: keyof ItemValues): string =>
-    state.values?.[key] ?? initial?.[key] ?? emptyValues[key];
+  // React 19 resets the form after every server action, which wipes <select>
+  // and file inputs (their state lives in the DOM, not in React). All fields
+  // are therefore controlled, and the chosen files are kept in a ref and
+  // re-attached below once React has reset the form.
+  const [values, setValues] = useState<ItemValues>(() => ({
+    ...emptyValues,
+    ...initial,
+  }));
+  const [questions, setQuestions] = useState<QuestionPair[]>(initialQuestions);
+  const [removedPhotos, setRemovedPhotos] = useState<Set<number>>(new Set());
+  const filesRef = useRef<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [prev, setPrev] = useState<ActionState>(state);
+
+  if (state !== prev) {
+    setPrev(state);
+    setValues(valuesFrom(state, initial));
+    setQuestions(questionsFrom(state, questions));
+  }
+
+  useEffect(() => {
+    const field = fileInputRef.current;
+    if (!field || (field.files?.length ?? 0) > 0 || filesRef.current.length === 0) {
+      return;
+    }
+    const transfer = new DataTransfer();
+    for (const file of filesRef.current) transfer.items.add(file);
+    field.files = transfer.files;
+  }, [state]);
+
+  // The same React 19 reset also drops <select> values: React re-applies the
+  // controlled text inputs but leaves selects on their default option. The
+  // reset runs in the commit phase, so pushing the chosen values back from
+  // this effect (passive, afterwards) restores them.
+  useEffect(() => {
+    const form = fileInputRef.current?.form;
+    if (!form) return;
+    for (const name of ["categoryId", "locationId"] as const) {
+      const field = form.elements.namedItem(name);
+      if (field instanceof HTMLSelectElement) field.value = values[name];
+    }
+  }, [state, values]);
+
+  const set = (key: keyof ItemValues) =>
+    (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+      setValues((current) => ({ ...current, [key]: event.target.value }));
+
+  const setQuestion = (index: number, key: keyof QuestionPair) =>
+    (event: React.ChangeEvent<HTMLInputElement>) =>
+      setQuestions((current) =>
+        current.map((pair, i) =>
+          i === index ? { ...pair, [key]: event.target.value } : pair,
+        ),
+      );
+
+  const addQuestion = () =>
+    setQuestions((current) =>
+      current.length >= 5
+        ? current
+        : [...current, { question: "", expectedAnswer: "" }],
+    );
+
+  const removeQuestion = (index: number) =>
+    setQuestions((current) => current.filter((_, i) => i !== index));
+
+  const selectedCategory = categories.find(
+    (category) => String(category.id) === values.categoryId,
+  );
+  const needsOtherType = selectedCategory?.name === "Other";
 
   return (
     <form action={formAction} className={`${card} space-y-5`}>
@@ -67,7 +160,8 @@ export default function ItemForm({
               type="radio"
               name="reportType"
               value="lost"
-              defaultChecked={value("reportType") === "lost"}
+              checked={values.reportType === "lost"}
+              onChange={set("reportType")}
               className="h-4 w-4 border-zinc-300 accent-zinc-900"
             />
             Lost
@@ -77,7 +171,8 @@ export default function ItemForm({
               type="radio"
               name="reportType"
               value="found"
-              defaultChecked={value("reportType") === "found"}
+              checked={values.reportType === "found"}
+              onChange={set("reportType")}
               className="h-4 w-4 border-zinc-300 accent-zinc-900"
             />
             Found
@@ -98,7 +193,8 @@ export default function ItemForm({
           type="text"
           required
           maxLength={100}
-          defaultValue={value("title")}
+          value={values.title}
+          onChange={set("title")}
           className={input}
         />
         <FieldError message={state.errors?.title} />
@@ -114,7 +210,8 @@ export default function ItemForm({
           rows={4}
           required
           maxLength={1000}
-          defaultValue={value("description")}
+          value={values.description}
+          onChange={set("description")}
           className={input}
         />
         <FieldError message={state.errors?.description} />
@@ -132,7 +229,8 @@ export default function ItemForm({
             required
             maxLength={40}
             placeholder="e.g. black with a red stripe"
-            defaultValue={value("color")}
+            value={values.color}
+            onChange={set("color")}
             className={input}
           />
           <FieldError message={state.errors?.color} />
@@ -148,7 +246,8 @@ export default function ItemForm({
             type="date"
             required
             max={today}
-            defaultValue={value("dateReported")}
+            value={values.dateReported}
+            onChange={set("dateReported")}
             className={input}
           />
           <FieldError message={state.errors?.dateReported} />
@@ -164,7 +263,8 @@ export default function ItemForm({
             id="categoryId"
             name="categoryId"
             required
-            defaultValue={value("categoryId")}
+            value={values.categoryId}
+            onChange={set("categoryId")}
             className={select}
           >
             <option value="">Choose a category</option>
@@ -185,7 +285,8 @@ export default function ItemForm({
             id="locationId"
             name="locationId"
             required
-            defaultValue={value("locationId")}
+            value={values.locationId}
+            onChange={set("locationId")}
             className={select}
           >
             <option value="">Choose a location</option>
@@ -199,45 +300,133 @@ export default function ItemForm({
         </div>
       </div>
 
-      <div>
-        <label htmlFor="verificationQuestion" className={label}>
-          Verification question <span className="font-normal text-zinc-400">(optional)</span>
-        </label>
-        <input
-          id="verificationQuestion"
-          name="verificationQuestion"
-          type="text"
-          maxLength={200}
-          placeholder="e.g. What is written on the white sticker inside the lid?"
-          defaultValue={value("verificationQuestion")}
-          className={input}
-        />
-        <p className="mt-1 text-xs text-zinc-500">
-          Ask something only the real owner can answer, that is not written in the
-          listing. Claimants will be asked this question.
-        </p>
-        <FieldError message={state.errors?.verificationQuestion} />
-      </div>
+      {needsOtherType && (
+        <div>
+          <label htmlFor="otherType" className={label}>
+            What kind of item is it?
+          </label>
+          <input
+            id="otherType"
+            name="otherType"
+            type="text"
+            maxLength={40}
+            placeholder='e.g. "Laptop", "Calculator", "Umbrella"'
+            value={values.otherType}
+            onChange={set("otherType")}
+            className={input}
+          />
+          <p className="mt-1 text-xs text-zinc-500">
+            Shown instead of &quot;Other&quot; on your report and included in search.
+          </p>
+          <FieldError message={state.errors?.otherType} />
+        </div>
+      )}
 
-      <div>
-        <label htmlFor="expectedAnswer" className={label}>
-          Expected answer <span className="font-normal text-zinc-400">(optional)</span>
-        </label>
-        <input
-          id="expectedAnswer"
-          name="expectedAnswer"
-          type="text"
-          maxLength={300}
-          placeholder="The correct answer you expect"
-          defaultValue={value("expectedAnswer")}
-          className={input}
-        />
-        <p className="mt-1 text-xs text-zinc-500">
-          Only you and the admins ever see this answer, so nobody can copy it from
-          the public listing. Add both fields or leave both empty.
-        </p>
-        <FieldError message={state.errors?.expectedAnswer} />
-      </div>
+      {questionsLocked ? (
+        initialQuestions.length > 0 && (
+          <div>
+            <label className={label}>
+              Verification questions{" "}
+              <span className="font-normal text-zinc-400">(locked)</span>
+            </label>
+            <p className="mt-1 text-xs text-zinc-500">
+              Someone has already claimed this item, so the questions cannot be
+              changed while their answers are being reviewed.
+            </p>
+            <ul className="mt-2 space-y-1">
+              {initialQuestions.map((pair, index) => (
+                <li
+                  key={index}
+                  className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-700"
+                >
+                  {index + 1}. {pair.question}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      ) : (
+        <div>
+          <label className={label}>
+            Verification questions{" "}
+            <span className="font-normal text-zinc-400">(optional)</span>
+          </label>
+          <p className="mt-1 text-xs text-zinc-500">
+            Ask things only the real owner can answer, that are not written in the
+            listing. Every claimant must answer all of them; you keep the expected
+            answers to yourself.
+          </p>
+
+          {state.errors?._ && (
+            <p
+              role="alert"
+              className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
+              {state.errors._}
+            </p>
+          )}
+
+          <div className="mt-3 space-y-3">
+            {questions.map((pair, index) => (
+              <div
+                key={index}
+                className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50/60 p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-zinc-500">
+                    Question {index + 1}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => removeQuestion(index)}
+                    className="text-xs font-medium text-zinc-500 hover:text-zinc-900"
+                  >
+                    Remove
+                  </button>
+                </div>
+
+                <input
+                  name="question"
+                  type="text"
+                  maxLength={200}
+                  placeholder="e.g. What is written on the white sticker inside the lid?"
+                  value={pair.question}
+                  onChange={setQuestion(index, "question")}
+                  className={input}
+                  aria-label={`Question ${index + 1}`}
+                />
+                <FieldError message={state.errors?.[`question-${index}`]} />
+
+                <input
+                  name="expectedAnswer"
+                  type="text"
+                  maxLength={300}
+                  placeholder="The correct answer you expect"
+                  value={pair.expectedAnswer}
+                  onChange={setQuestion(index, "expectedAnswer")}
+                  className={input}
+                  aria-label={`Expected answer ${index + 1}`}
+                />
+                <FieldError message={state.errors?.[`answer-${index}`]} />
+
+                <p className="text-xs text-zinc-500">
+                  Only you and the admins ever see this answer.
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {questions.length < 5 && (
+            <button
+              type="button"
+              onClick={addQuestion}
+              className="mt-3 rounded-lg border border-dashed border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-600 hover:border-zinc-400 hover:text-zinc-900"
+            >
+              + Add another question
+            </button>
+          )}
+        </div>
+      )}
 
       <div>
         <label htmlFor="photos" className={label}>
@@ -253,13 +442,24 @@ export default function ItemForm({
                   alt={initial?.title ?? "Item photo"}
                   width={160}
                   height={96}
-                  className="h-24 w-full rounded-lg border border-zinc-200 object-cover"
+                  className={`h-24 w-full rounded-lg border border-zinc-200 object-cover ${
+                    removedPhotos.has(photo.imageId) ? "opacity-40" : ""
+                  }`}
                 />
                 <label className="flex items-center gap-2 text-xs text-zinc-600">
                   <input
                     type="checkbox"
                     name="removePhoto"
                     value={photo.imageId}
+                    checked={removedPhotos.has(photo.imageId)}
+                    onChange={() =>
+                      setRemovedPhotos((current) => {
+                        const next = new Set(current);
+                        if (next.has(photo.imageId)) next.delete(photo.imageId);
+                        else next.add(photo.imageId);
+                        return next;
+                      })
+                    }
                     className="h-4 w-4 rounded border-zinc-300 accent-zinc-900"
                   />
                   Remove
@@ -271,10 +471,14 @@ export default function ItemForm({
 
         <input
           id="photos"
+          ref={fileInputRef}
           name="photos"
           type="file"
           multiple
           accept={PHOTO_ACCEPT}
+          onChange={(event) => {
+            filesRef.current = Array.from(event.target.files ?? []);
+          }}
           className="mt-2 block w-full text-sm text-zinc-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-zinc-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-zinc-700 hover:file:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
         />
         <p className="mt-1 text-xs text-zinc-500">{PHOTO_HINT}</p>

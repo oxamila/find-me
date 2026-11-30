@@ -4,7 +4,14 @@ import { updateItem } from "@/lib/actions/items";
 import ItemForm, { type ItemValues } from "@/components/item-form";
 import { btnSecondary, muted, pageTitle } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
-import { getItem, getPhotos, listCategories, listLocations } from "@/lib/data";
+import {
+  getClaimsForItem,
+  getItem,
+  getPhotos,
+  getQuestionsForItem,
+  listCategories,
+  listLocations,
+} from "@/lib/data";
 import { todayISO } from "@/lib/date";
 
 export const metadata = { title: "Edit item" };
@@ -37,9 +44,20 @@ export default async function EditItemPage({
     dateReported: item.dateReported,
     categoryId: String(item.categoryId),
     locationId: String(item.locationId),
-    verificationQuestion: item.verificationQuestion ?? "",
-    expectedAnswer: item.expectedAnswer ?? "",
+    otherType: item.otherType ?? "",
   };
+
+  // Questions are locked once claims exist: the claimant already answered the
+  // current ones, so editing them mid-review would make the answers
+  // meaningless (updateItem re-checks this server-side too).
+  // The owner may see their own expected answers (the claim review shows them),
+  // so the form loads full pairs — otherwise every save would demand a missing
+  // answer.
+  const initialQuestions = getQuestionsForItem(item.id, true).map((question) => ({
+    question: question.question,
+    expectedAnswer: question.expectedAnswer ?? "",
+  }));
+  const questionsLocked = getClaimsForItem(item.id).length > 0;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -57,6 +75,8 @@ export default async function EditItemPage({
         today={todayISO()}
         itemId={item.id}
         photos={getPhotos(item.id)}
+        initialQuestions={initialQuestions}
+        questionsLocked={questionsLocked}
       />
 
       <Link href={`/items/${item.id}`} className={`${btnSecondary} mt-2`}>

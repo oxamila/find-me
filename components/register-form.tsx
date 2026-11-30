@@ -1,15 +1,24 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { register } from "@/lib/actions/auth";
-import { initialState } from "@/lib/types";
+import { initialState, type ActionState } from "@/lib/types";
 import FieldError from "@/components/field-error";
 import SubmitButton from "@/components/submit-button";
 import { btnPrimary, card, input, label, select } from "@/components/ui";
 
 export default function RegisterForm() {
   const [state, formAction] = useActionState(register, initialState);
+
+  // React 19 resets the form after the server action, which snaps the role
+  // <select> back to its mount value — keep it controlled instead.
+  const [role, setRole] = useState("student");
+  const [prev, setPrev] = useState<ActionState>(state);
+  if (state !== prev) {
+    setPrev(state);
+    if (state.values?.role) setRole(state.values.role);
+  }
 
   return (
     <form action={formAction} className={`${card} space-y-4`}>
@@ -67,7 +76,8 @@ export default function RegisterForm() {
         <select
           id="role"
           name="role"
-          defaultValue={state.values?.role ?? "student"}
+          value={role}
+          onChange={(event) => setRole(event.target.value)}
           className={select}
         >
           <option value="student">Student</option>
