@@ -1,10 +1,8 @@
-import Link from "next/link";
 import EmptyState from "@/components/empty-state";
 import ItemCard from "@/components/item-card";
 import ItemFilters from "@/components/item-filters";
 import Notice from "@/components/notice";
-import { btnPrimary, muted, pageTitle } from "@/components/ui";
-import { getCurrentUser } from "@/lib/auth";
+import { muted, pageTitle } from "@/components/ui";
 import { listCategories, listItems, listLocations } from "@/lib/data";
 import type { ItemStatus, ReportType } from "@/lib/types";
 
@@ -24,7 +22,6 @@ export default async function ItemsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const user = await getCurrentUser();
 
   const q = str(params.q).trim().slice(0, 80);
   const categoryId = positiveInt(str(params.categoryId));
@@ -41,18 +38,11 @@ export default async function ItemsPage({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className={pageTitle}>Browse items</h1>
-          <p className={muted}>
-            {items.length} report{items.length === 1 ? "" : "s"} found
-          </p>
-        </div>
-        {user && (
-          <Link href="/items/new" className={btnPrimary}>
-            Report item
-          </Link>
-        )}
+      <div className="space-y-1">
+        <h1 className={pageTitle}>Browse items</h1>
+        <p className={muted}>
+          {items.length} report{items.length === 1 ? "" : "s"} found
+        </p>
       </div>
 
       <Notice notice={str(params.notice)} error={str(params.error)} />
