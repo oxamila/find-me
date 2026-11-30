@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OTHER_LOCATION } from "./constants";
 import { todayISO } from "./date";
 
 export const dateField = z
@@ -71,8 +72,26 @@ export const itemSchema = z.object({
     .max(40, "Colour must be 40 characters or fewer"),
   reportType: z.enum(["lost", "found"], "Choose lost or found"),
   dateReported: dateField,
+  // Optional time of day the item was lost or found (HH:MM); empty means the
+  // exact time is unknown and stores as NULL.
+  timeReported: z
+    .string()
+    .max(5, "Use the format HH:MM")
+    .refine(
+      (value) => value === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(value),
+      "Use the format HH:MM",
+    ),
   categoryId: idField("category"),
-  locationId: idField("location"),
+  // Either an existing location id or the form's "Other" sentinel with a
+  // typed place; the action resolves the sentinel to a real location id.
+  locationId: z
+    .string("Choose a location")
+    .refine(
+      (value) =>
+        value === OTHER_LOCATION ||
+        (value !== "" && Number.isInteger(Number(value)) && Number(value) > 0),
+      "Choose a location",
+    ),
   // Only shown when the category is "Other" (the action knows the category and
   // enforces it). Empty for every other category so it stores as NULL.
   otherType: z

@@ -38,9 +38,9 @@ function runSchema(connection: Database.Database) {
 }
 
 // CREATE TABLE IF NOT EXISTS cannot add columns to a table that already exists,
-// so databases created before a column existed get it patched in here. The two
-// schema upgrades (other_type; one-question -> item_questions / multi-answer
-// claims) are migrated in place so existing demo data survives.
+// so databases created before a column existed get it patched in here. The
+// schema upgrades (other_type, time_reported; one-question -> item_questions /
+// multi-answer claims) are migrated in place so existing demo data survives.
 function migrate(connection: Database.Database) {
   const itemColumns = connection.prepare("PRAGMA table_info(items)").all() as {
     name: string;
@@ -49,6 +49,13 @@ function migrate(connection: Database.Database) {
 
   if (!itemNames.has("other_type")) {
     connection.exec("ALTER TABLE items ADD COLUMN other_type TEXT");
+  }
+
+  if (!itemNames.has("time_reported")) {
+    connection.exec(
+      "ALTER TABLE items ADD COLUMN time_reported TEXT " +
+        "CHECK (time_reported IS NULL OR time_reported GLOB '[0-9][0-9]:[0-9][0-9]')",
+    );
   }
 
   // Pre-multi-question schema: the owner's single question/answer pair lived

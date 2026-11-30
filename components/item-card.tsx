@@ -66,7 +66,9 @@ export default function ItemCard({ item }: { item: ItemSummary }) {
             </p>
 
             <p className="border-t border-zinc-100 pt-2.5 text-xs text-zinc-400">
-              {item.dateReported} · reported by {item.reporterName}
+              {item.dateReported}
+              {item.timeReported ? ` at ${item.timeReported}` : ""} · reported by{" "}
+              {item.reporterName}
             </p>
           </div>
         </button>
@@ -89,7 +91,10 @@ export default function ItemCard({ item }: { item: ItemSummary }) {
               </span>
               <div>
                 <p className="text-sm font-medium text-zinc-900">{item.reporterName}</p>
-                <p className="text-xs text-zinc-400">reported on {item.dateReported}</p>
+                <p className="text-xs text-zinc-400">
+                  reported on {item.dateReported}
+                  {item.timeReported ? ` at ${item.timeReported}` : ""}
+                </p>
               </div>
             </div>
             <Button

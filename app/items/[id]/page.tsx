@@ -87,7 +87,9 @@ export default async function ItemPage({
             <StatusBadge status={item.status} />
           </div>
           <p className={muted}>
-            {item.dateReported} · reported by {item.reporterName}
+            {item.dateReported}
+            {item.timeReported ? ` at ${item.timeReported}` : ""} · reported by{" "}
+            {item.reporterName}
           </p>
         </div>
 
@@ -134,6 +136,12 @@ export default async function ItemPage({
                 <dt className="text-zinc-500">Date reported</dt>
                 <dd className="font-medium text-zinc-900">{item.dateReported}</dd>
               </div>
+              {item.timeReported && (
+                <div>
+                  <dt className="text-zinc-500">Time reported</dt>
+                  <dd className="font-medium text-zinc-900">{item.timeReported}</dd>
+                </div>
+              )}
               {publicQuestions.length > 0 && (
                 <div className="col-span-2">
                   <dt className="text-zinc-500">

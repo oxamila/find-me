@@ -45,11 +45,15 @@ CREATE TABLE IF NOT EXISTS items (
   -- "Other" + other_type "Laptop"). NULL for every other category, so no
   -- name is ever copied from the categories table (still 3NF).
   other_type    TEXT,
+  -- Optional time of day the item was lost or found (HH:MM); NULL when the
+  -- exact time is unknown.
+  time_reported TEXT,
   CHECK (length(title) BETWEEN 3 AND 100),
   CHECK (length(description) BETWEEN 5 AND 1000),
   CHECK (length(color) BETWEEN 2 AND 40),
   CHECK (other_type IS NULL OR length(other_type) BETWEEN 3 AND 40),
-  CHECK (date_reported GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
+  CHECK (date_reported GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  CHECK (time_reported IS NULL OR time_reported GLOB '[0-9][0-9]:[0-9][0-9]')
 );
 
 CREATE TABLE IF NOT EXISTS claims (

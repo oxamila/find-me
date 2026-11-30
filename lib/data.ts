@@ -13,6 +13,8 @@ export type ItemSummary = {
   reportType: ReportType;
   status: ItemStatus;
   dateReported: string;
+  // Time of day the item was lost/found (HH:MM), null when not given.
+  timeReported: string | null;
   categoryName: string;
   // Free-text type ("Laptop") when categoryName is "Other", else null.
   otherType: string | null;
@@ -104,7 +106,8 @@ export type ItemFilters = {
 
 const ITEM_SELECT = `
   SELECT i.item_id, i.title, i.color, i.report_type, i.status, i.date_reported,
-         i.category_id, i.location_id, i.reported_by, i.description, i.other_type,
+         i.time_reported, i.category_id, i.location_id, i.reported_by,
+         i.description, i.other_type,
          c.category_name, l.location_name, u.full_name AS reporter_name
   FROM items i
   JOIN categories c ON c.category_id = i.category_id
@@ -120,6 +123,7 @@ function toSummary(row: Record<string, unknown>): ItemSummary {
     reportType: row.report_type as ReportType,
     status: row.status as ItemStatus,
     dateReported: row.date_reported as string,
+    timeReported: (row.time_reported as string | null) ?? null,
     categoryName: row.category_name as string,
     otherType: (row.other_type as string | null) ?? null,
     locationName: row.location_name as string,

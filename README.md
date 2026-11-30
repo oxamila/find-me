@@ -58,7 +58,7 @@ Eleven tables, normalised to third normal form.
 | `users` | Accounts: name, unique email, phone, role (student/staff/admin), bcrypt password hash |
 | `categories` | Item categories, names are unique |
 | `locations` | Campus locations, names are unique |
-| `items` | Lost/found reports with a status, colour, date, an optional free-text item type for the `Other` category, and foreign keys to category, location and reporter |
+| `items` | Lost/found reports with a status, colour, date, an optional time of day, an optional free-text item type for the `Other` category, and foreign keys to category, location and reporter |
 | `item_questions` | The verification questions of one item (question text plus the private expected answer); an item has none or several |
 | `claims` | A user's claim on an item with a pending/approved/rejected state |
 | `claim_answers` | One row per answer the claimant gave: which question it answers (`NULL` = the general proof answer on a question-less item) and the answer text |
@@ -70,8 +70,9 @@ Eleven tables, normalised to third normal form.
 **Why 3NF:** every non-key column depends on the key, the whole key and nothing but the key.
 There are no repeating groups, and no transitive dependencies: an item stores `category_id`
 and `location_id` rather than the category or location name, so names are stored exactly once
-in their own tables; the reporter's details are never copied onto an item or a claim, only
-referenced through `reported_by` / `claimant_id`. Verification questions live in their own
+in their own tables — a typed "Other" place becomes a location row of its own, so an item still
+only ever stores the location id; the reporter's details are never copied onto an item or a
+claim, only referenced through `reported_by` / `claimant_id`. Verification questions live in their own
 table instead of a repeated `question_1` … `question_5` column set on `items`, and an item's
 expected answers are never copied onto a claim — `claim_answers` links back to the question
 it answers, so the same answer row stays correct even if the item is edited. `status_log`

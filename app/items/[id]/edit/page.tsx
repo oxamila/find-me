@@ -42,9 +42,11 @@ export default async function EditItemPage({
     color: item.color,
     reportType: item.reportType,
     dateReported: item.dateReported,
+    timeReported: item.timeReported ?? "",
     categoryId: String(item.categoryId),
     locationId: String(item.locationId),
     otherType: item.otherType ?? "",
+    otherLocation: "",
   };
 
   // Questions are locked once claims exist: the claimant already answered the

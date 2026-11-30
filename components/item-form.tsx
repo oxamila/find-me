@@ -6,6 +6,7 @@ import { initialState, type ActionState } from "@/lib/types";
 import FieldError from "@/components/field-error";
 import SubmitButton from "@/components/submit-button";
 import { btnPrimary, card, input, label, select } from "@/components/ui";
+import { OTHER_LOCATION } from "@/lib/constants";
 import { PHOTO_ACCEPT, PHOTO_HINT, photoUrl, type StoredPhoto } from "@/lib/photos";
 
 export type ItemValues = {
@@ -14,9 +15,11 @@ export type ItemValues = {
   color: string;
   reportType: string;
   dateReported: string;
+  timeReported: string;
   categoryId: string;
   locationId: string;
   otherType: string;
+  otherLocation: string;
 };
 
 type QuestionPair = { question: string; expectedAnswer: string };
@@ -27,9 +30,11 @@ const emptyValues: ItemValues = {
   color: "",
   reportType: "lost",
   dateReported: "",
+  timeReported: "",
   categoryId: "",
   locationId: "",
   otherType: "",
+  otherLocation: "",
 };
 
 // Server actions return the entered values (plus a JSON list of question
@@ -148,6 +153,7 @@ export default function ItemForm({
     (category) => String(category.id) === values.categoryId,
   );
   const needsOtherType = selectedCategory?.name === "Other";
+  const needsOtherLocation = values.locationId === OTHER_LOCATION;
 
   return (
     <form action={formAction} className={`${card} space-y-5`}>
@@ -217,7 +223,7 @@ export default function ItemForm({
         <FieldError message={state.errors?.description} />
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-3">
         <div>
           <label htmlFor="color" className={label}>
             Colour
@@ -251,6 +257,21 @@ export default function ItemForm({
             className={input}
           />
           <FieldError message={state.errors?.dateReported} />
+        </div>
+
+        <div>
+          <label htmlFor="timeReported" className={label}>
+            Time <span className="font-normal text-zinc-400">(optional)</span>
+          </label>
+          <input
+            id="timeReported"
+            name="timeReported"
+            type="time"
+            value={values.timeReported}
+            onChange={set("timeReported")}
+            className={input}
+          />
+          <FieldError message={state.errors?.timeReported} />
         </div>
       </div>
 
@@ -295,10 +316,34 @@ export default function ItemForm({
                 {location.name}
               </option>
             ))}
+            <option value={OTHER_LOCATION}>Other</option>
           </select>
           <FieldError message={state.errors?.locationId} />
         </div>
       </div>
+
+      {needsOtherLocation && (
+        <div>
+          <label htmlFor="otherLocation" className={label}>
+            Where exactly is it?
+          </label>
+          <input
+            id="otherLocation"
+            name="otherLocation"
+            type="text"
+            maxLength={40}
+            placeholder='e.g. "Behind the science block"'
+            value={values.otherLocation}
+            onChange={set("otherLocation")}
+            className={input}
+          />
+          <p className="mt-1 text-xs text-zinc-500">
+            Shown as the location on your report and added to the location
+            filter.
+          </p>
+          <FieldError message={state.errors?.otherLocation} />
+        </div>
+      )}
 
       {needsOtherType && (
         <div>

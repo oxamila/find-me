@@ -22,6 +22,7 @@ import {
 } from "../schemas";
 import { paragraph, singleLine } from "../sanitize";
 import { applyStatus } from "../status";
+import { OTHER_LOCATION } from "../constants";
 import type { ActionState } from "../types";
 
 // Max verification questions per item (mirrored as literal 5s in item-form).
@@ -43,6 +44,43 @@ function locationExists(id: number): boolean {
   return Boolean(
     db.prepare("SELECT 1 FROM locations WHERE location_id = ?").get(id),
   );
+}
+
+// The location is either an existing id or the form's "Other" sentinel with a
+// typed place. The typed place becomes a real location row (reused by name),
+// so filters, the admin page and every detail view keep working with a normal
+// id. Runs only after all other validation passed, so a failed submit never
+// leaves a stray location behind.
+function resolveLocation(
+  locationId: string,
+  otherPlace: string,
+): { ok: true; id: number } | { ok: false; errors: Record<string, string> } {
+  if (locationId !== OTHER_LOCATION) {
+    const id = Number(locationId);
+    if (!locationExists(id)) {
+      return { ok: false, errors: { locationId: "Choose an existing location" } };
+    }
+    return { ok: true, id };
+  }
+  if (otherPlace.length < 3 || otherPlace.length > 40) {
+    return {
+      ok: false,
+      errors: {
+        otherLocation:
+          'Say where it is, 3 to 40 characters (e.g. "Behind the science block")',
+      },
+    };
+  }
+  const existing = db
+    .prepare(
+      "SELECT location_id FROM locations WHERE location_name = ? COLLATE NOCASE",
+    )
+    .get(otherPlace) as { location_id: number } | undefined;
+  if (existing) return { ok: true, id: existing.location_id };
+  const info = db
+    .prepare("INSERT INTO locations (location_name) VALUES (?)")
+    .run(otherPlace);
+  return { ok: true, id: Number(info.lastInsertRowid) };
 }
 
 // The form posts repeated name="question" / name="expectedAnswer" inputs as a
@@ -122,9 +160,11 @@ export async function createItem(
     color: singleLine(formData.get("color")),
     reportType: singleLine(formData.get("reportType")),
     dateReported: singleLine(formData.get("dateReported")),
+    timeReported: singleLine(formData.get("timeReported")),
     categoryId: singleLine(formData.get("categoryId")),
     locationId: singleLine(formData.get("locationId")),
     otherType: singleLine(formData.get("otherType")),
+    otherLocation: singleLine(formData.get("otherLocation")),
   };
   const { raw: questions, pairs, errors: questionErrors } = readQuestions(formData);
   // Questions ride along in values (JSON) so a failed submit redisplaysthem.
@@ -136,9 +176,6 @@ export async function createItem(
   const { categoryId, locationId } = result.data;
   const other = resolveOtherType(categoryId, input.otherType);
   if (!other.ok) return { errors: other.error, values };
-  if (!locationExists(locationId)) {
-    return { errors: { locationId: "Choose an existing location" }, values };
-  }
   if (Object.keys(questionErrors).length > 0) {
     return { errors: questionErrors, values };
   }
@@ -146,10 +183,15 @@ export async function createItem(
   const photos = await readPhotos(formData.getAll("photos"));
   if (!photos.ok) return { errors: { photos: photos.error }, values };
 
+  // Last, because "Other" may insert a location row (see resolveLocation).
+  const place = resolveLocation(locationId, input.otherLocation);
+  if (!place.ok) return { errors: place.errors, values };
+
   const insertItem = db.prepare(
     `INSERT INTO items (title, description, color, report_type, date_reported,
-                        category_id, location_id, reported_by, other_type)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        time_reported, category_id, location_id, reported_by,
+                        other_type)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const insertQuestion = db.prepare(
     `INSERT INTO item_questions (item_id, question, expected_answer)
@@ -167,8 +209,9 @@ export async function createItem(
         result.data.color,
         result.data.reportType,
         result.data.dateReported,
+        result.data.timeReported || null,
         categoryId,
-        locationId,
+        place.id,
         user.userId,
         other.value,
       );
@@ -212,9 +255,11 @@ export async function updateItem(
     color: singleLine(formData.get("color")),
     reportType: singleLine(formData.get("reportType")),
     dateReported: singleLine(formData.get("dateReported")),
+    timeReported: singleLine(formData.get("timeReported")),
     categoryId: singleLine(formData.get("categoryId")),
     locationId: singleLine(formData.get("locationId")),
     otherType: singleLine(formData.get("otherType")),
+    otherLocation: singleLine(formData.get("otherLocation")),
   };
   const { raw: questions, pairs, errors: questionErrors } = readQuestions(formData);
   const values = { ...input, questions: JSON.stringify(questions) };
@@ -225,9 +270,6 @@ export async function updateItem(
   const { categoryId, locationId } = result.data;
   const other = resolveOtherType(categoryId, input.otherType);
   if (!other.ok) return { errors: other.error, values };
-  if (!locationExists(locationId)) {
-    return { errors: { locationId: "Choose an existing location" }, values };
-  }
   if (Object.keys(questionErrors).length > 0) {
     return { errors: questionErrors, values };
   }
@@ -255,10 +297,14 @@ export async function updateItem(
   // meaningless. The edit form hides the section; this guards the server too.
   const hasClaims = getClaimsForItem(itemId).length > 0;
 
+  // Last, because "Other" may insert a location row (see resolveLocation).
+  const place = resolveLocation(locationId, input.otherLocation);
+  if (!place.ok) return { errors: place.errors, values };
+
   const updateStatement = db.prepare(
     `UPDATE items
      SET title = ?, description = ?, color = ?, report_type = ?, date_reported = ?,
-         category_id = ?, location_id = ?, other_type = ?
+         time_reported = ?, category_id = ?, location_id = ?, other_type = ?
      WHERE item_id = ?`,
   );
   const deleteQuestions = db.prepare(
@@ -276,8 +322,9 @@ export async function updateItem(
       result.data.color,
       result.data.reportType,
       result.data.dateReported,
+      result.data.timeReported || null,
       categoryId,
-      locationId,
+      place.id,
       other.value,
       itemId,
     );
